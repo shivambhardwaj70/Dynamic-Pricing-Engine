@@ -1,19 +1,8 @@
 /**
  * src/components/common/StatCard.jsx
  *
- * A KPI metric card for the Dashboard.
- * Shows: icon, title, value, optional trend badge, and optional subtitle.
- *
- * Usage:
- *   <StatCard
- *     title="Total Products"
- *     value={42}
- *     icon={<StorefrontRoundedIcon />}
- *     color="primary"           // 'primary' | 'success' | 'warning' | 'error'
- *     trend={+12}               // optional: percentage change (positive = green, negative = red)
- *     subtitle="In catalog"     // optional secondary text
- *     loading={false}
- *   />
+ * KPI metric card for Dashboard, Inventory, and Competitors.
+ * Wrapped in Tilt3DCard for subtle 3D perspective depth on White (#FFFFFF) cards.
  */
 import React from 'react';
 import {
@@ -25,14 +14,16 @@ import {
 } from '@mui/material';
 import TrendingUpRoundedIcon from '@mui/icons-material/TrendingUpRounded';
 import TrendingDownRoundedIcon from '@mui/icons-material/TrendingDownRounded';
+import Tilt3DCard from './Tilt3DCard';
+import { OLIVE_TOKENS } from '../../theme/index';
 
-// Color mapping for icon containers
+// Color mapping for icon containers (Olive/Forest + semantic red/green/amber)
 const COLOR_MAP = {
-  primary: { bg: '#EEF2FF', icon: '#4F46E5', shadow: 'rgba(79,70,229,0.2)' },
-  success: { bg: '#DCFCE7', icon: '#16A34A', shadow: 'rgba(22,163,74,0.2)' },
-  warning: { bg: '#FEF3C7', icon: '#D97706', shadow: 'rgba(217,119,6,0.2)' },
-  error:   { bg: '#FEE2E2', icon: '#B91C1C', shadow: 'rgba(185,28,28,0.2)' },
-  info:    { bg: '#E0E7FF', icon: '#4338CA', shadow: 'rgba(67,56,202,0.2)' },
+  primary: { bg: '#EEF2E6', icon: OLIVE_TOKENS.primary, shadow: 'rgba(102,119,68,0.18)' },
+  success: { bg: '#DCFCE7', icon: '#166534', shadow: 'rgba(22,163,74,0.18)' },
+  warning: { bg: '#FEF3C7', icon: '#B45309', shadow: 'rgba(217,119,6,0.18)' },
+  error:   { bg: '#FEE2E2', icon: '#B91C1C', shadow: 'rgba(185,28,28,0.18)' },
+  info:    { bg: '#E7F0EA', icon: OLIVE_TOKENS.secondary, shadow: 'rgba(40,92,53,0.18)' },
 };
 
 export default function StatCard({
@@ -63,11 +54,10 @@ export default function StatCard({
   }
 
   return (
-    <Card sx={{ height: '100%', position: 'relative', overflow: 'visible' }}>
+    <Tilt3DCard maxTilt={5} sx={{ height: '100%', position: 'relative', overflow: 'visible' }}>
       <CardContent>
         {/* ── Top Row: Icon + Trend Badge ────────────────────────────── */}
         <Box sx={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', mb: 2.5 }}>
-          {/* Icon Container */}
           <Box
             sx={{
               width: 48,
@@ -84,7 +74,6 @@ export default function StatCard({
             {icon}
           </Box>
 
-          {/* Trend Badge (optional) */}
           {trend !== undefined && (
             <Box
               sx={{
@@ -92,7 +81,7 @@ export default function StatCard({
                 alignItems: 'center',
                 gap: 0.25,
                 backgroundColor: isPositiveTrend ? '#DCFCE7' : '#FEE2E2',
-                color: isPositiveTrend ? '#16A34A' : '#B91C1C',
+                color: isPositiveTrend ? '#166534' : '#B91C1C',
                 borderRadius: 10,
                 px: 1,
                 py: 0.25,
@@ -118,6 +107,7 @@ export default function StatCard({
             color: 'text.primary',
             lineHeight: 1.1,
             letterSpacing: '-0.03em',
+            fontVariantNumeric: 'tabular-nums',
             mb: 0.5,
           }}
         >
@@ -134,12 +124,11 @@ export default function StatCard({
 
         {/* ── Subtitle ───────────────────────────────────────────────── */}
         {subtitle && (
-          <Typography variant="caption" sx={{ color: 'text.disabled', mt: 0.5, display: 'block' }}>
+          <Typography variant="caption" sx={{ color: OLIVE_TOKENS.textMuted, mt: 0.5, display: 'block' }}>
             {subtitle}
           </Typography>
         )}
       </CardContent>
-    </Card>
+    </Tilt3DCard>
   );
 }
-

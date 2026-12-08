@@ -1,48 +1,47 @@
 /**
  * src/components/layout/Topbar.jsx
  *
- * Top application bar — provides:
- *  - Hamburger menu button on mobile (toggles the sidebar)
- *  - Current page title (dynamic based on route)
- *  - Backend health status indicator dot
- *  - Breadcrumb-style route label
+ * Single-row Horizontal Navigation Bar inspired by minimalist editorial layouts:
+ *  - Left:   DynaPricer logo & brand name
+ *  - Centre: Dashboard | Products | Inventory | Competitors | Pricing History
+ *            (single horizontal row, generous spacing, active thin underline,
+ *             horizontally scrollable on small screens—no vertical sidebar)
+ *  - Right:  Live Backend API health status + 3D tilt motion toggle
  */
 import React, { useState, useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   AppBar,
   Toolbar,
-  IconButton,
   Typography,
   Box,
   Tooltip,
   CircularProgress,
-  useTheme,
-  useMediaQuery,
+  ButtonBase,
 } from '@mui/material';
-import MenuRoundedIcon from '@mui/icons-material/MenuRounded';
+import BoltRoundedIcon from '@mui/icons-material/BoltRounded';
 import FiberManualRecordRoundedIcon from '@mui/icons-material/FiberManualRecordRounded';
-import { SIDEBAR_WIDTH } from './Sidebar';
+import ViewInArRoundedIcon from '@mui/icons-material/ViewInArRounded';
 import { healthApi } from '../../api/client';
+import { OLIVE_TOKENS } from '../../theme/index';
+import { useMotion } from '../common/MotionContext';
 
-// ─── Route → Page Title mapping ───────────────────────────────────────────────
-const PAGE_TITLES = {
-  '/': 'Dashboard',
-  '/products': 'Product Catalog',
-  '/inventory': 'Inventory Management',
-  '/competitors': 'Competitor Pricing',
-  '/pricing': 'Pricing Recommendation Engine',
-};
+const NAV_ITEMS = [
+  { label: 'Dashboard', path: '/', exact: true },
+  { label: 'Products', path: '/products' },
+  { label: 'Inventory', path: '/inventory' },
+  { label: 'Competitors', path: '/competitors' },
+  { label: 'Pricing History', path: '/pricing' },
+];
 
-export default function Topbar({ onMenuClick }) {
-  const theme = useTheme();
+export default function Topbar() {
   const location = useLocation();
-  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+  const navigate = useNavigate();
+  const { motionEnabled, toggleMotion } = useMotion();
 
-  // Backend health state
+  // Backend health state (live polling preserved)
   const [apiStatus, setApiStatus] = useState('checking'); // 'online' | 'offline' | 'checking'
 
-  // Check backend health on mount
   useEffect(() => {
     const checkHealth = async () => {
       try {
@@ -53,17 +52,19 @@ export default function Topbar({ onMenuClick }) {
       }
     };
     checkHealth();
-    // Re-check every 30 seconds
     const interval = setInterval(checkHealth, 30000);
     return () => clearInterval(interval);
   }, []);
 
-  const pageTitle = PAGE_TITLES[location.pathname] || 'DynaPricer';
+  const isActive = (item) => {
+    if (item.exact) return location.pathname === item.path;
+    return location.pathname.startsWith(item.path);
+  };
 
   const statusConfig = {
-    online: { color: '#22C55E', label: 'API Online' },
-    offline: { color: '#EF4444', label: 'API Offline' },
-    checking: { color: '#F59E0B', label: 'Checking...' },
+    online: { color: '#22C55E', textColor: '#166534', label: 'API Online' },
+    offline: { color: '#EF4444', textColor: '#B91C1C', label: 'API Offline' },
+    checking: { color: '#F59E0B', textColor: '#92400E', label: 'Checking...' },
   };
   const status = statusConfig[apiStatus];
 
@@ -72,83 +73,187 @@ export default function Topbar({ onMenuClick }) {
       position="fixed"
       elevation={0}
       sx={{
-        // On desktop, the topbar starts AFTER the sidebar
-        width: { md: `calc(100% - ${SIDEBAR_WIDTH}px)` },
-        ml: { md: `${SIDEBAR_WIDTH}px` },
-        backgroundColor: 'rgba(248,250,252,0.85)',
+        width: '100%',
+        backgroundColor: 'rgba(163, 173, 121, 0.94)',
         backdropFilter: 'blur(12px)',
-        borderBottom: '1px solid #E2E8F0',
-        color: 'text.primary',
+        borderBottom: '1px solid rgba(34, 34, 34, 0.14)',
+        color: OLIVE_TOKENS.textPrimary,
       }}
     >
-      <Toolbar sx={{ minHeight: { xs: 60, md: 64 }, px: { xs: 2, md: 3 } }}>
-        {/* ── Mobile Menu Button ─────────────────────────────────────────── */}
-        {isMobile && (
-          <IconButton
-            edge="start"
-            onClick={onMenuClick}
-            sx={{ mr: 1.5, color: 'text.secondary' }}
-            aria-label="Open menu"
-          >
-            <MenuRoundedIcon />
-          </IconButton>
-        )}
-
-        {/* ── Page Title ────────────────────────────────────────────────── */}
-        <Box sx={{ flex: 1 }}>
-          <Typography
-            variant="h5"
-            sx={{
-              fontWeight: 700,
-              fontSize: { xs: '1rem', md: '1.125rem' },
-              color: 'text.primary',
-              letterSpacing: '-0.01em',
-            }}
-          >
-            {pageTitle}
-          </Typography>
-          {/* Sub-label for the Pricing page (the star demo) */}
-          {location.pathname === '/pricing' && (
-            <Typography variant="caption" sx={{ color: 'primary.main', fontWeight: 600 }}>
-              ⭐ Primary Demo Page
-            </Typography>
-          )}
-        </Box>
-
-        {/* ── Backend Status Indicator ──────────────────────────────────── */}
-        <Tooltip title={status.label} arrow>
+      <Toolbar
+        sx={{
+          minHeight: { xs: 64, md: 68 },
+          px: { xs: 2, sm: 3, md: 5 },
+          maxWidth: 1400,
+          width: '100%',
+          mx: 'auto',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: { xs: 2, md: 4 },
+        }}
+      >
+        {/* ── LEFT: Brand Logo & Name ──────────────────────────────────── */}
+        <ButtonBase
+          onClick={() => navigate('/')}
+          disableRipple
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1.25,
+            flexShrink: 0,
+            borderRadius: 2,
+            py: 0.5,
+          }}
+        >
           <Box
             sx={{
+              width: 34,
+              height: 34,
+              borderRadius: 2,
+              backgroundColor: OLIVE_TOKENS.primary,
               display: 'flex',
               alignItems: 'center',
-              gap: 0.75,
-              backgroundColor: 'white',
-              border: '1px solid #E2E8F0',
-              borderRadius: 20,
-              px: 1.5,
-              py: 0.5,
-              cursor: 'default',
+              justifyContent: 'center',
+              boxShadow: '0 2px 8px rgba(34, 34, 34, 0.16)',
             }}
           >
-            {apiStatus === 'checking' ? (
-              <CircularProgress size={10} sx={{ color: status.color }} />
-            ) : (
-              <FiberManualRecordRoundedIcon sx={{ fontSize: 10, color: status.color }} />
-            )}
-            <Typography
+            <BoltRoundedIcon sx={{ color: '#FFFFFF', fontSize: 20 }} />
+          </Box>
+          <Typography
+            sx={{
+              fontWeight: 800,
+              fontSize: { xs: '1rem', md: '1.0625rem' },
+              color: OLIVE_TOKENS.textPrimary,
+              letterSpacing: '-0.025em',
+            }}
+          >
+            DynaPricer
+          </Typography>
+        </ButtonBase>
+
+        {/* ── CENTRE: Single-Row Horizontal Navigation (Scrollable on Mobile) ─ */}
+        <Box
+          component="nav"
+          aria-label="Primary Navigation"
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: { xs: 2.5, sm: 3.5, md: 5 },
+            overflowX: 'auto',
+            whiteSpace: 'nowrap',
+            py: 0.5,
+            px: 1,
+            scrollbarWidth: 'none',
+            msOverflowStyle: 'none',
+            '&::-webkit-scrollbar': { display: 'none' },
+          }}
+        >
+          {NAV_ITEMS.map((item) => {
+            const active = isActive(item);
+            return (
+              <ButtonBase
+                key={item.path}
+                onClick={() => navigate(item.path)}
+                disableRipple
+                sx={{
+                  position: 'relative',
+                  pb: '6px',
+                  pt: '4px',
+                  px: 0.25,
+                  flexShrink: 0,
+                  fontSize: { xs: '0.8125rem', md: '0.875rem' },
+                  fontWeight: active ? 700 : 500,
+                  color: active ? OLIVE_TOKENS.textPrimary : 'rgba(34, 34, 34, 0.72)',
+                  transition: 'color 0.18s ease',
+                  '&:hover': {
+                    color: OLIVE_TOKENS.textPrimary,
+                  },
+                  '&::after': {
+                    content: '""',
+                    position: 'absolute',
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: '2px',
+                    borderRadius: '9999px',
+                    backgroundColor: OLIVE_TOKENS.secondary,
+                    transform: active ? 'scaleX(1)' : 'scaleX(0)',
+                    transformOrigin: 'center',
+                    transition: 'transform 0.22s cubic-bezier(0.22, 1, 0.36, 1)',
+                  },
+                  '&:hover::after': {
+                    transform: active ? 'scaleX(1)' : 'scaleX(0.45)',
+                  },
+                }}
+              >
+                {item.label}
+              </ButtonBase>
+            );
+          })}
+        </Box>
+
+        {/* ── RIGHT: Utility Actions (API Health + 3D Toggle) ──────────── */}
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, flexShrink: 0 }}>
+          <Tooltip title={status.label} arrow>
+            <Box
               sx={{
-                fontSize: '0.75rem',
-                fontWeight: 600,
-                color: status.color,
-                display: { xs: 'none', sm: 'block' },
+                display: 'flex',
+                alignItems: 'center',
+                gap: 0.75,
+                backgroundColor: '#FFFFFF',
+                border: `1px solid ${OLIVE_TOKENS.border}`,
+                borderRadius: 20,
+                px: 1.5,
+                py: 0.5,
+                cursor: 'default',
+                boxShadow: '0 2px 6px rgba(34, 34, 34, 0.06)',
               }}
             >
-              {status.label}
-            </Typography>
-          </Box>
-        </Tooltip>
+              {apiStatus === 'checking' ? (
+                <CircularProgress size={10} sx={{ color: status.color }} />
+              ) : (
+                <FiberManualRecordRoundedIcon sx={{ fontSize: 10, color: status.color }} />
+              )}
+              <Typography
+                sx={{
+                  fontSize: '0.75rem',
+                  fontWeight: 700,
+                  color: status.textColor,
+                  display: { xs: 'none', sm: 'block' },
+                }}
+              >
+                {status.label}
+              </Typography>
+            </Box>
+          </Tooltip>
+
+          <Tooltip title={motionEnabled ? 'Disable 3D card tilt' : 'Enable 3D card tilt'} arrow>
+            <ButtonBase
+              onClick={toggleMotion}
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 0.5,
+                backgroundColor: motionEnabled ? OLIVE_TOKENS.secondary : '#FFFFFF',
+                color: motionEnabled ? '#FFFFFF' : OLIVE_TOKENS.textPrimary,
+                border: `1px solid ${motionEnabled ? OLIVE_TOKENS.secondary : OLIVE_TOKENS.border}`,
+                borderRadius: 20,
+                px: 1.25,
+                py: 0.5,
+                fontSize: '0.75rem',
+                fontWeight: 700,
+                transition: 'all 0.18s ease',
+              }}
+            >
+              <ViewInArRoundedIcon sx={{ fontSize: 14 }} />
+              <Box component="span" sx={{ display: { xs: 'none', md: 'inline' } }}>
+                3D: {motionEnabled ? 'ON' : 'OFF'}
+              </Box>
+            </ButtonBase>
+          </Tooltip>
+        </Box>
       </Toolbar>
     </AppBar>
   );
 }
-

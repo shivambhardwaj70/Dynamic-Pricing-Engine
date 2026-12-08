@@ -54,8 +54,10 @@ import ArrowDownwardRoundedIcon from '@mui/icons-material/ArrowDownwardRounded';
 
 // Common Components & API Client
 import PageHeader from '../components/common/PageHeader';
+import Tilt3DCard from '../components/common/Tilt3DCard';
 import { useToast } from '../components/common/ToastProvider';
 import { productsApi, pricingApi } from '../api/client';
+import { OLIVE_TOKENS } from '../theme/index';
 
 export default function Pricing() {
   const { showToast } = useToast();
@@ -258,7 +260,7 @@ export default function Pricing() {
       />
 
       {/* ── Control Panel (Input Form) ───────────────────────────────────────── */}
-      <Card sx={{ mb: 4, border: '1px solid #E2E8F0', borderRadius: 3 }}>
+      <Card sx={{ mb: 4, border: `1px solid ${OLIVE_TOKENS.border}`, borderRadius: 3 }}>
         <CardContent sx={{ p: { xs: 2.5, md: 3.5 } }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 3 }}>
             <Box
@@ -266,7 +268,7 @@ export default function Pricing() {
                 width: 36,
                 height: 36,
                 borderRadius: 2,
-                backgroundColor: '#EEF2FF',
+                backgroundColor: OLIVE_TOKENS.surfaceSubtle,
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -375,9 +377,9 @@ export default function Pricing() {
                 disableGutters
                 elevation={0}
                 sx={{
-                  border: '1px dashed #CBD5E1',
+                  border: `1px dashed ${OLIVE_TOKENS.borderStrong}`,
                   borderRadius: 2,
-                  backgroundColor: '#F8FAFC',
+                  backgroundColor: OLIVE_TOKENS.surfaceSubtle,
                   '&:before': { display: 'none' },
                 }}
               >
@@ -438,7 +440,7 @@ export default function Pricing() {
                   py: 1.5,
                   fontSize: '1rem',
                   fontWeight: 700,
-                  boxShadow: '0 4px 14px rgba(79,70,229,0.35)',
+                  boxShadow: '0 4px 14px rgba(40, 92, 53, 0.25)',
                 }}
               >
                 {isCalculating ? 'Executing Pricing Engine & Generating AI Explanation...' : 'Generate Price Recommendation'}
@@ -452,13 +454,14 @@ export default function Pricing() {
       {pricingResult && (
         <Box sx={{ mb: 4 }}>
           {/* 1. Hero Price Comparison Card */}
-          <Card
+          <Tilt3DCard
+            maxTilt={4}
             sx={{
               mb: 3,
               borderRadius: 3,
-              border: '1px solid #C7D2FE',
-              background: 'linear-gradient(135deg, #FFFFFF 0%, #F5F7FF 100%)',
-              boxShadow: '0 8px 30px rgba(79,70,229,0.12)',
+              border: `1.5px solid ${OLIVE_TOKENS.primary}`,
+              backgroundColor: '#FFFFFF',
+              boxShadow: '0 8px 30px rgba(34, 34, 34, 0.10)',
             }}
           >
             <CardContent sx={{ p: { xs: 2.5, md: 4 } }}>
@@ -484,7 +487,7 @@ export default function Pricing() {
                         width: 44,
                         height: 44,
                         borderRadius: '50%',
-                        backgroundColor: '#EEF2FF',
+                        backgroundColor: OLIVE_TOKENS.surfaceSubtle,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -533,7 +536,7 @@ export default function Pricing() {
                 sx={{
                   mt: 3,
                   pt: 2.5,
-                  borderTop: '1px solid #E2E8F0',
+                  borderTop: `1px solid ${OLIVE_TOKENS.border}`,
                   display: 'flex',
                   flexWrap: 'wrap',
                   gap: 3,
@@ -556,13 +559,13 @@ export default function Pricing() {
                 </Typography>
               </Box>
             </CardContent>
-          </Card>
+          </Tilt3DCard>
 
           {/* 2. Side-by-Side: Rule Engine Breakdown & AI Explanation Box */}
           <Grid container spacing={3}>
             {/* Rule Engine Breakdown Card */}
             <Grid item xs={12} md={6}>
-              <Card sx={{ height: '100%', borderRadius: 3, border: '1px solid #E2E8F0' }}>
+              <Card sx={{ height: '100%', borderRadius: 3, border: `1px solid ${OLIVE_TOKENS.border}` }}>
                 <CardContent sx={{ p: 3 }}>
                   <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
                     <Box
@@ -570,7 +573,7 @@ export default function Pricing() {
                         width: 32,
                         height: 32,
                         borderRadius: 1.5,
-                        backgroundColor: '#EEF2FF',
+                        backgroundColor: OLIVE_TOKENS.surfaceSubtle,
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
@@ -597,8 +600,8 @@ export default function Pricing() {
                           sx={{
                             p: 2,
                             borderRadius: 2,
-                            backgroundColor: applied ? '#F8FAFC' : '#FFFFFF',
-                            borderColor: applied ? 'primary.main' : '#E2E8F0',
+                            backgroundColor: applied ? OLIVE_TOKENS.surfaceSubtle : '#FFFFFF',
+                            borderColor: applied ? 'primary.main' : OLIVE_TOKENS.border,
                             borderWidth: applied ? '1.5px' : '1px',
                           }}
                         >
@@ -641,9 +644,9 @@ export default function Pricing() {
                 sx={{
                   height: '100%',
                   borderRadius: 3,
-                  border: '1.5px solid #818CF8',
-                  background: 'linear-gradient(135deg, #FAF5FF 0%, #EEF2FF 100%)',
-                  boxShadow: '0 8px 24px rgba(99,102,241,0.1)',
+                  border: `1.5px solid ${OLIVE_TOKENS.primary}`,
+                  backgroundColor: '#FFFFFF',
+                  boxShadow: '0 8px 24px rgba(34, 34, 34, 0.08)',
                 }}
               >
                 <CardContent sx={{ p: 3 }}>
@@ -654,20 +657,20 @@ export default function Pricing() {
                           width: 34,
                           height: 34,
                           borderRadius: 2,
-                          background: 'linear-gradient(135deg, #8B5CF6 0%, #6366F1 100%)',
+                          backgroundColor: OLIVE_TOKENS.secondary,
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          boxShadow: '0 4px 12px rgba(139,92,246,0.3)',
+                          boxShadow: '0 4px 12px rgba(40, 92, 53, 0.24)',
                         }}
                       >
                         <AutoAwesomeRoundedIcon sx={{ color: '#fff', fontSize: 18 }} />
                       </Box>
                       <Box>
-                        <Typography variant="h6" sx={{ fontWeight: 800, color: '#1E1B4B' }}>
+                        <Typography variant="h6" sx={{ fontWeight: 800, color: OLIVE_TOKENS.textPrimary }}>
                           AI Pricing Rationale
                         </Typography>
-                        <Typography variant="caption" sx={{ color: '#6366F1', fontWeight: 600 }}>
+                        <Typography variant="caption" sx={{ color: OLIVE_TOKENS.primary, fontWeight: 600 }}>
                           Plain-English Explanation for Executives
                         </Typography>
                       </Box>
@@ -676,7 +679,7 @@ export default function Pricing() {
                       label="Gemini AI"
                       size="small"
                       sx={{
-                        backgroundColor: '#8B5CF6',
+                        backgroundColor: OLIVE_TOKENS.secondary,
                         color: '#fff',
                         fontWeight: 700,
                         fontSize: '0.6875rem',
@@ -684,7 +687,7 @@ export default function Pricing() {
                     />
                   </Box>
 
-                  <Divider sx={{ mb: 2.5, borderColor: 'rgba(99,102,241,0.2)' }} />
+                  <Divider sx={{ mb: 2.5, borderColor: OLIVE_TOKENS.border }} />
 
                   {/* Plain-English Explanation Text */}
                   <Paper
@@ -692,15 +695,15 @@ export default function Pricing() {
                     sx={{
                       p: 2.5,
                       borderRadius: 2,
-                      backgroundColor: '#FFFFFF',
-                      border: '1px solid #E0E7FF',
+                      backgroundColor: OLIVE_TOKENS.surfaceSubtle,
+                      border: `1px solid ${OLIVE_TOKENS.border}`,
                       minHeight: 180,
                     }}
                   >
                     <Typography
                       variant="body1"
                       sx={{
-                        color: '#1E293B',
+                        color: OLIVE_TOKENS.textPrimary,
                         lineHeight: 1.7,
                         fontSize: '0.9375rem',
                         fontWeight: 500,
@@ -716,14 +719,14 @@ export default function Pricing() {
                       mt: 2.5,
                       p: 1.5,
                       borderRadius: 2,
-                      backgroundColor: 'rgba(255,255,255,0.7)',
-                      border: '1px dashed #C7D2FE',
+                      backgroundColor: '#FFFFFF',
+                      border: `1px dashed ${OLIVE_TOKENS.borderStrong}`,
                     }}
                   >
-                    <Typography variant="caption" sx={{ color: '#4338CA', fontWeight: 600, display: 'block' }}>
+                    <Typography variant="caption" sx={{ color: OLIVE_TOKENS.secondary, fontWeight: 700, display: 'block' }}>
                       💡 System Architecture Note:
                     </Typography>
-                    <Typography variant="caption" sx={{ color: '#64748B' }}>
+                    <Typography variant="caption" sx={{ color: OLIVE_TOKENS.textSecondary }}>
                       Pricing adjustments are computed deterministically by the mathematical Rule Engine. The AI provides human interpretability and governance transparency.
                     </Typography>
                   </Box>
@@ -735,7 +738,7 @@ export default function Pricing() {
       )}
 
       {/* ── Product Pricing History Audit Trail ──────────────────────────────── */}
-      <Card sx={{ borderRadius: 3, border: '1px solid #E2E8F0' }}>
+      <Card sx={{ borderRadius: 3, border: `1px solid ${OLIVE_TOKENS.border}` }}>
         <CardContent sx={{ p: 3 }}>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2 }}>
             <HistoryRoundedIcon sx={{ color: 'text.secondary' }} />
@@ -752,7 +755,7 @@ export default function Pricing() {
               <CircularProgress size={24} />
             </Box>
           ) : historyRecords.length === 0 ? (
-            <Box sx={{ textAlign: 'center', py: 4, backgroundColor: '#F8FAFC', borderRadius: 2 }}>
+            <Box sx={{ textAlign: 'center', py: 4, backgroundColor: OLIVE_TOKENS.surfaceSubtle, borderRadius: 2 }}>
               <Typography variant="body2" sx={{ color: 'text.secondary' }}>
                 No past price recommendation history for this product yet.
               </Typography>
@@ -784,7 +787,7 @@ export default function Pricing() {
                       <Chip
                         label={record.reason}
                         size="small"
-                        sx={{ fontSize: '0.7rem', fontWeight: 600, backgroundColor: '#EEF2FF', color: 'primary.main' }}
+                        sx={{ fontSize: '0.7rem', fontWeight: 600, backgroundColor: OLIVE_TOKENS.surfaceSubtle, color: OLIVE_TOKENS.secondary }}
                       />
                     </Box>
                     <Typography variant="caption" sx={{ color: 'text.secondary', mt: 0.5, display: 'block', maxWidth: 650 }}>

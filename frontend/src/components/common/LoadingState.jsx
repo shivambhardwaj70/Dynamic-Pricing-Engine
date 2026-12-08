@@ -57,8 +57,8 @@ export function PageLoader({ message = 'Loading...' }) {
         gap: 2,
       }}
     >
-      <CircularProgress size={40} thickness={3} />
-      <Typography variant="body2" color="text.secondary">
+      <CircularProgress size={40} thickness={3} sx={{ color: '#285C35' }} />
+      <Typography variant="body2" sx={{ color: '#222222', fontWeight: 600 }}>
         {message}
       </Typography>
     </Box>
@@ -90,12 +90,12 @@ export function EmptyState({
           width: 64,
           height: 64,
           borderRadius: '50%',
-          backgroundColor: '#F1F5F9',
+          backgroundColor: '#F4F6EE',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           mb: 1,
-          '& svg': { fontSize: 32, color: '#94A3B8' },
+          '& svg': { fontSize: 32, color: '#667744' },
         }}
       >
         {icon || <InboxRoundedIcon />}

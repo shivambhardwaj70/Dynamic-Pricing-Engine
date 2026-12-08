@@ -413,7 +413,7 @@ export default function Competitors() {
       </Grid>
 
       {/* ── Interactive Live Price Comparison Card ───────────────────────────── */}
-      <Card sx={{ mb: 4, border: '1px solid #E2E8F0', borderRadius: 3 }}>
+      <Card sx={{ mb: 4, border: '1px solid #DCE2C8', borderRadius: 3 }}>
         <CardContent sx={{ p: 3 }}>
           <Box
             sx={{
@@ -475,7 +475,7 @@ export default function Competitors() {
             <Grid container spacing={3} alignItems="center">
               {/* Our Price vs Lowest Competitor */}
               <Grid item xs={12} md={4}>
-                <Box sx={{ p: 2, backgroundColor: '#F8FAFC', borderRadius: 2, border: '1px solid #E2E8F0' }}>
+                <Box sx={{ p: 2, backgroundColor: '#F4F6EE', borderRadius: 2, border: '1px solid #DCE2C8' }}>
                   <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
                     OUR BASE PRICE
                   </Typography>
@@ -489,7 +489,7 @@ export default function Competitors() {
               </Grid>
 
               <Grid item xs={12} md={4}>
-                <Box sx={{ p: 2, backgroundColor: '#F8FAFC', borderRadius: 2, border: '1px solid #E2E8F0' }}>
+                <Box sx={{ p: 2, backgroundColor: '#F4F6EE', borderRadius: 2, border: '1px solid #DCE2C8' }}>
                   <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
                     LOWEST MARKET PRICE
                   </Typography>
@@ -725,7 +725,7 @@ export default function Competitors() {
                             onClick={() => handleOpenEdit(feed)}
                             sx={{
                               color: 'text.secondary',
-                              '&:hover': { color: 'primary.main', backgroundColor: '#EEF2FF' },
+                              '&:hover': { color: 'primary.main', backgroundColor: '#EEF2E6' },
                             }}
                           >
                             <EditRoundedIcon fontSize="small" />

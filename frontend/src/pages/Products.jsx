@@ -287,8 +287,8 @@ export default function Products() {
                         label={product.category}
                         size="small"
                         sx={{
-                          backgroundColor: '#EEF2FF',
-                          color: '#4F46E5',
+                          backgroundColor: '#EEF2E6',
+                          color: '#285C35',
                           fontWeight: 600,
                           fontSize: '0.75rem',
                         }}
@@ -310,7 +310,7 @@ export default function Products() {
                           sx={{
                             fontFamily: 'monospace',
                             color: 'text.secondary',
-                            backgroundColor: '#F1F5F9',
+                            backgroundColor: '#F4F6EE',
                             px: 1,
                             py: 0.5,
                             borderRadius: 1,
@@ -330,7 +330,7 @@ export default function Products() {
                             onClick={() => handleOpenEdit(product)}
                             sx={{
                               color: 'text.secondary',
-                              '&:hover': { color: 'primary.main', backgroundColor: '#EEF2FF' },
+                              '&:hover': { color: 'primary.main', backgroundColor: '#EEF2E6' },
                             }}
                           >
                             <EditRoundedIcon fontSize="small" />

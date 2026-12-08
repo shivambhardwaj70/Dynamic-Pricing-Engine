@@ -70,11 +70,16 @@ import ArrowForwardRoundedIcon from '@mui/icons-material/ArrowForwardRounded';
 // Common Components & API Client
 import PageHeader from '../components/common/PageHeader';
 import StatCard from '../components/common/StatCard';
+import Tilt3DCard from '../components/common/Tilt3DCard';
+import StatusBadge from '../components/common/StatusBadge';
+import { useMotion } from '../components/common/MotionContext';
 import { LoadingState, ErrorState, EmptyState } from '../components/common/LoadingState';
 import { productsApi, inventoryApi, competitorApi, pricingApi } from '../api/client';
+import { OLIVE_TOKENS } from '../theme/index';
 
 export default function Dashboard() {
   const navigate = useNavigate();
+  const { motionEnabled } = useMotion();
 
   // ─── 1. State Variables ─────────────────────────────────────────────────────
   const [products, setProducts] = useState([]);
@@ -245,6 +250,69 @@ export default function Dashboard() {
     ];
   }, [inventory]);
 
+  /**
+   * Computes real-time telemetry for each product (latest recommended price,
+   * stock status, and competitor average) for the Active Focus SKU card
+   * and interactive 3D Perspective SKU Selector.
+   */
+  const skuCardsData = useMemo(() => {
+    return products.map((prod) => {
+      const pid = String(prod._id);
+      const invRecord = inventory.find((item) => {
+        const invPid = typeof item.productId === 'object' && item.productId !== null
+          ? item.productId._id
+          : item.productId;
+        return String(invPid) === pid;
+      });
+      const prodCompetitors = competitors.filter((c) => {
+        const cPid = typeof c.productId === 'object' && c.productId !== null
+          ? c.productId._id
+          : c.productId;
+        return String(cPid) === pid;
+      });
+      const prodHistory = history
+        .filter((h) => {
+          const hPid = typeof h.productId === 'object' && h.productId !== null
+            ? h.productId._id
+            : h.productId;
+          return String(hPid) === pid;
+        })
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+      const basePrice = Number(prod.currentPrice || 0);
+      const latestRec = prodHistory.length > 0
+        ? Number(prodHistory[0].recommendedPrice || basePrice)
+        : basePrice;
+      const pctDelta = basePrice > 0 ? ((latestRec - basePrice) / basePrice) * 100 : 0;
+      const avgComp = prodCompetitors.length > 0
+        ? prodCompetitors.reduce((sum, c) => sum + Number(c.competitorPrice || 0), 0) / prodCompetitors.length
+        : null;
+
+      return {
+        ...prod,
+        basePrice,
+        latestRecommendedPrice: latestRec,
+        pctDelta,
+        hasHistory: prodHistory.length > 0,
+        stockQty: invRecord?.stockQuantity ?? null,
+        stockStatus: invRecord?.stockStatus || 'NORMAL_STOCK',
+        avgCompetitorPrice: avgComp,
+        competitorCount: prodCompetitors.length,
+      };
+    });
+  }, [products, inventory, competitors, history]);
+
+  const activeFocusSku = useMemo(() => {
+    if (skuCardsData.length === 0) return null;
+    return skuCardsData.find((p) => String(p._id) === String(selectedChartProductId)) || skuCardsData[0];
+  }, [skuCardsData, selectedChartProductId]);
+
+  const selectedSkuIdx = useMemo(() => {
+    if (!activeFocusSku) return 0;
+    const idx = skuCardsData.findIndex((p) => String(p._id) === String(activeFocusSku._id));
+    return idx >= 0 ? idx : 0;
+  }, [skuCardsData, activeFocusSku]);
+
   return (
     <Box>
       {/* ── Page Header with Quick Demo Callout ──────────────────────────────── */}
@@ -264,6 +332,146 @@ export default function Dashboard() {
           </Button>
         }
       />
+
+      {/* ── Active Focus SKU & Dynamic Pricing Overview (3D Card) ────────────── */}
+      {!loading && activeFocusSku && (
+        <Grid container spacing={3} alignItems="stretch" sx={{ mb: 3.5 }}>
+          <Grid item xs={12} md={7}>
+            <Card sx={{ height: '100%', borderRadius: 3, border: `1px solid ${OLIVE_TOKENS.border}`, backgroundColor: '#FFFFFF' }}>
+              <CardContent sx={{ p: 3, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                <Box>
+                  <Box
+                    sx={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 1,
+                      px: 1.5,
+                      py: 0.5,
+                      borderRadius: 10,
+                      backgroundColor: OLIVE_TOKENS.surfaceSubtle,
+                      border: `1px solid ${OLIVE_TOKENS.border}`,
+                      color: OLIVE_TOKENS.secondary,
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      mb: 1.5,
+                    }}
+                  >
+                    Dynamic Pricing Overview • Live Telemetry
+                  </Box>
+                  <Typography variant="h4" sx={{ fontWeight: 800, color: 'text.primary', letterSpacing: '-0.02em', mb: 1 }}>
+                    Real-Time Margin &amp; Elasticity Command
+                  </Typography>
+                  <Typography variant="body2" sx={{ color: 'text.secondary', maxWidth: 560, mb: 2 }}>
+                    Select any SKU below to synchronize the Dynamic Price Adjustments trend chart and inspect inventory scarcity and competitor market positioning.
+                  </Typography>
+                </Box>
+                <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, alignItems: 'center' }}>
+                  <Button
+                    variant="contained"
+                    color="primary"
+                    size="small"
+                    startIcon={<BoltRoundedIcon />}
+                    onClick={() => navigate('/pricing')}
+                  >
+                    Run AI Price Simulation
+                  </Button>
+                  <Chip
+                    label={`${metrics.totalProducts} Active SKUs • ${metrics.trackedCompetitors} Competitor Feeds`}
+                    size="small"
+                    sx={{ backgroundColor: OLIVE_TOKENS.surfaceSubtle, color: OLIVE_TOKENS.textPrimary, fontWeight: 600 }}
+                  />
+                </Box>
+              </CardContent>
+            </Card>
+          </Grid>
+
+          <Grid item xs={12} md={5}>
+            <Tilt3DCard maxTilt={6} sx={{ height: '100%', borderRadius: 3, border: `1.5px solid ${OLIVE_TOKENS.primary}`, backgroundColor: '#FFFFFF' }}>
+              <CardContent sx={{ p: 3 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 1.5 }}>
+                  <Typography variant="overline" sx={{ color: 'text.secondary', fontWeight: 700 }}>
+                    Active Focus SKU
+                  </Typography>
+                  <Chip
+                    label={
+                      activeFocusSku.hasHistory
+                        ? `${activeFocusSku.pctDelta > 0 ? '+' : ''}${activeFocusSku.pctDelta.toFixed(1)}% AI Lift`
+                        : 'Catalog Base'
+                    }
+                    size="small"
+                    sx={{
+                      fontWeight: 700,
+                      fontSize: '0.72rem',
+                      backgroundColor: activeFocusSku.pctDelta > 0
+                        ? '#DCFCE7'
+                        : activeFocusSku.pctDelta < 0
+                        ? '#FEE2E2'
+                        : OLIVE_TOKENS.surfaceSubtle,
+                      color: activeFocusSku.pctDelta > 0
+                        ? '#166534'
+                        : activeFocusSku.pctDelta < 0
+                        ? '#B91C1C'
+                        : OLIVE_TOKENS.secondary,
+                    }}
+                  />
+                </Box>
+
+                <Typography variant="h5" sx={{ fontWeight: 800, color: 'text.primary', mb: 0.5 }}>
+                  {activeFocusSku.productName}
+                </Typography>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 2, flexWrap: 'wrap' }}>
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+                    {activeFocusSku.category}
+                  </Typography>
+                  {activeFocusSku.stockQty !== null && (
+                    <>
+                      <Typography variant="caption" sx={{ color: 'text.disabled' }}>•</Typography>
+                      <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+                        Stock: {activeFocusSku.stockQty} units
+                      </Typography>
+                      <StatusBadge status={activeFocusSku.stockStatus} />
+                    </>
+                  )}
+                </Box>
+
+                <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.5, mb: 2 }}>
+                  <Typography variant="h3" sx={{ fontWeight: 900, color: OLIVE_TOKENS.secondary, fontVariantNumeric: 'tabular-nums' }}>
+                    ₹{activeFocusSku.latestRecommendedPrice.toFixed(2)}
+                  </Typography>
+                  {activeFocusSku.hasHistory && activeFocusSku.latestRecommendedPrice !== activeFocusSku.basePrice && (
+                    <Typography variant="body2" sx={{ color: 'text.disabled', textDecoration: 'line-through', fontVariantNumeric: 'tabular-nums' }}>
+                      ₹{activeFocusSku.basePrice.toFixed(2)}
+                    </Typography>
+                  )}
+                </Box>
+
+                <Box
+                  sx={{
+                    pt: 1.5,
+                    borderTop: `1px solid ${OLIVE_TOKENS.border}`,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 1,
+                  }}
+                >
+                  <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600 }}>
+                    Competitor Avg:{' '}
+                    <strong style={{ color: OLIVE_TOKENS.textPrimary }}>
+                      {activeFocusSku.avgCompetitorPrice !== null
+                        ? `₹${activeFocusSku.avgCompetitorPrice.toFixed(2)}`
+                        : 'No feeds'}
+                    </strong>
+                  </Typography>
+                  <Typography variant="caption" sx={{ color: OLIVE_TOKENS.primary, fontWeight: 700 }}>
+                    Rule Engine Synced
+                  </Typography>
+                </Box>
+              </CardContent>
+            </Tilt3DCard>
+          </Grid>
+        </Grid>
+      )}
 
       {/* ── 4 Top KPI StatCards ──────────────────────────────────────────────── */}
       <Grid container spacing={2.5} sx={{ mb: 3.5 }}>
@@ -316,11 +524,113 @@ export default function Dashboard() {
         </Grid>
       </Grid>
 
+      {/* ── 3D Perspective SKU Selector (Syncs Price Trend Chart & Focus SKU) ── */}
+      {!loading && skuCardsData.length > 0 && (
+        <Card sx={{ mb: 4, borderRadius: 3, border: `1px solid ${OLIVE_TOKENS.border}`, backgroundColor: '#FFFFFF' }}>
+          <CardContent sx={{ p: 3 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2, flexWrap: 'wrap', gap: 1 }}>
+              <Typography variant="subtitle2" sx={{ fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'text.primary' }}>
+                3D Perspective SKU Selector
+              </Typography>
+              <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 500 }}>
+                Click any SKU card to inspect its price trend &amp; focus telemetry
+              </Typography>
+            </Box>
+
+            <Box
+              sx={{
+                perspective: '1100px',
+                display: 'grid',
+                gridTemplateColumns: { xs: 'repeat(1, 1fr)', sm: 'repeat(2, 1fr)', md: `repeat(${Math.min(skuCardsData.length, 5)}, 1fr)` },
+                gap: 1.75,
+              }}
+            >
+              {skuCardsData.slice(0, 5).map((item, idx) => {
+                const isSelected = String(item._id) === String(activeFocusSku?._id);
+                const tiltTransform = !motionEnabled
+                  ? 'none'
+                  : isSelected
+                  ? 'translateZ(14px) scale(1.02)'
+                  : idx < selectedSkuIdx
+                  ? 'rotateY(6deg) scale(0.97)'
+                  : 'rotateY(-6deg) scale(0.97)';
+
+                return (
+                  <Box
+                    key={item._id}
+                    component="button"
+                    type="button"
+                    onClick={() => setSelectedChartProductId(item._id)}
+                    sx={{
+                      textAlign: 'left',
+                      p: 2,
+                      borderRadius: 2.5,
+                      border: `1.5px solid ${isSelected ? OLIVE_TOKENS.primary : OLIVE_TOKENS.border}`,
+                      backgroundColor: isSelected ? OLIVE_TOKENS.primary : OLIVE_TOKENS.surfaceSubtle,
+                      color: isSelected ? '#FFFFFF' : OLIVE_TOKENS.textPrimary,
+                      transform: tiltTransform,
+                      transition: 'all 0.25s cubic-bezier(0.22, 1, 0.36, 1)',
+                      cursor: 'pointer',
+                      boxShadow: isSelected ? '0 8px 20px rgba(40, 92, 53, 0.22)' : 'none',
+                      '&:hover': {
+                        borderColor: OLIVE_TOKENS.secondary,
+                      },
+                    }}
+                  >
+                    <Typography
+                      sx={{
+                        fontSize: '0.8125rem',
+                        fontWeight: 700,
+                        color: isSelected ? '#FFFFFF' : OLIVE_TOKENS.textPrimary,
+                        whiteSpace: 'nowrap',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                      }}
+                    >
+                      {item.productName}
+                    </Typography>
+                    <Typography
+                      sx={{
+                        fontSize: '0.875rem',
+                        fontWeight: 800,
+                        fontVariantNumeric: 'tabular-nums',
+                        mt: 0.5,
+                        color: isSelected ? '#FFFFFF' : OLIVE_TOKENS.secondary,
+                      }}
+                    >
+                      ₹{item.latestRecommendedPrice.toFixed(2)}
+                    </Typography>
+                    <Typography
+                      sx={{
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        mt: 0.75,
+                        color: isSelected
+                          ? 'rgba(255,255,255,0.9)'
+                          : item.pctDelta > 0
+                          ? '#166534'
+                          : item.pctDelta < 0
+                          ? '#B91C1C'
+                          : OLIVE_TOKENS.textSecondary,
+                      }}
+                    >
+                      {item.hasHistory
+                        ? `${item.pctDelta > 0 ? '+' : ''}${item.pctDelta.toFixed(1)}% vs base`
+                        : 'Base catalog'}
+                    </Typography>
+                  </Box>
+                );
+              })}
+            </Box>
+          </CardContent>
+        </Card>
+      )}
+
       {/* ── Recharts Visualizations (Grid Layout) ────────────────────────────── */}
       <Grid container spacing={3} sx={{ mb: 4 }}>
         {/* Chart 1: Product-Specific Dynamic Price Adjustments */}
         <Grid item xs={12} md={7}>
-          <Card sx={{ height: '100%', borderRadius: 3, border: '1px solid #E2E8F0' }}>
+          <Card sx={{ height: '100%', borderRadius: 3, border: `1px solid ${OLIVE_TOKENS.border}` }}>
             <CardContent sx={{ p: 3 }}>
               {/* Chart Header + Product Dropdown Selector */}
               <Box
@@ -377,9 +687,9 @@ export default function Dashboard() {
                     py: 6,
                     px: 3,
                     textAlign: 'center',
-                    backgroundColor: '#F8FAFC',
+                    backgroundColor: OLIVE_TOKENS.surfaceSubtle,
                     borderRadius: 2,
-                    border: '1px dashed #E2E8F0',
+                    border: `1px dashed ${OLIVE_TOKENS.border}`,
                     my: 1,
                   }}
                 >
@@ -408,19 +718,19 @@ export default function Dashboard() {
                     >
                       <defs>
                         <linearGradient id="colorRec" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#4F46E5" stopOpacity={0.4} />
-                          <stop offset="95%" stopColor="#4F46E5" stopOpacity={0.0} />
+                          <stop offset="5%" stopColor="#667744" stopOpacity={0.38} />
+                          <stop offset="95%" stopColor="#667744" stopOpacity={0.02} />
                         </linearGradient>
                         <linearGradient id="colorBase" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#94A3B8" stopOpacity={0.3} />
-                          <stop offset="95%" stopColor="#94A3B8" stopOpacity={0.0} />
+                          <stop offset="5%" stopColor="#7A826E" stopOpacity={0.25} />
+                          <stop offset="95%" stopColor="#7A826E" stopOpacity={0.02} />
                         </linearGradient>
                       </defs>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E6EADB" />
                       {/* X-Axis: Historical Timestamps */}
-                      <XAxis dataKey="timestamp" stroke="#94A3B8" fontSize={11} />
+                      <XAxis dataKey="timestamp" stroke="#6E7464" fontSize={11} />
                       {/* Y-Axis: Currency Price in ₹ */}
-                      <YAxis stroke="#94A3B8" fontSize={11} tickFormatter={(val) => `₹${val}`} />
+                      <YAxis stroke="#6E7464" fontSize={11} tickFormatter={(val) => `₹${val}`} />
                       <RechartsTooltip
                         formatter={(value, name) => [
                           `₹${Number(value).toFixed(2)}`,
@@ -437,7 +747,7 @@ export default function Dashboard() {
                         type="monotone"
                         dataKey="basePrice"
                         name="Base Catalog Price"
-                        stroke="#94A3B8"
+                        stroke="#7A826E"
                         strokeWidth={2}
                         fillOpacity={1}
                         fill="url(#colorBase)"
@@ -447,7 +757,7 @@ export default function Dashboard() {
                         type="monotone"
                         dataKey="recommendedPrice"
                         name="AI Recommended Price"
-                        stroke="#4F46E5"
+                        stroke="#667744"
                         strokeWidth={2.5}
                         fillOpacity={1}
                         fill="url(#colorRec)"
@@ -462,7 +772,7 @@ export default function Dashboard() {
 
         {/* Chart 2: Inventory Health Distribution */}
         <Grid item xs={12} md={5}>
-          <Card sx={{ height: '100%', borderRadius: 3, border: '1px solid #E2E8F0' }}>
+          <Card sx={{ height: '100%', borderRadius: 3, border: `1px solid ${OLIVE_TOKENS.border}` }}>
             <CardContent sx={{ p: 3 }}>
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2 }}>
                 <Box>
@@ -473,7 +783,11 @@ export default function Dashboard() {
                     Rule Trigger Breakdown (Scarcity vs Normal vs Surplus)
                   </Typography>
                 </Box>
-                <Chip label="Inventory" size="small" sx={{ fontWeight: 600, fontSize: '0.7rem' }} />
+                <Chip
+                  label="Inventory"
+                  size="small"
+                  sx={{ fontWeight: 700, fontSize: '0.7rem', backgroundColor: OLIVE_TOKENS.surfaceSubtle, color: OLIVE_TOKENS.secondary }}
+                />
               </Box>
 
               {loading ? (
@@ -488,9 +802,9 @@ export default function Dashboard() {
                 <Box sx={{ width: '100%', height: 260, mt: 2 }}>
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={stockDistributionData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#F1F5F9" />
-                      <XAxis dataKey="status" stroke="#94A3B8" fontSize={11} />
-                      <YAxis stroke="#94A3B8" fontSize={11} allowDecimals={false} />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#E6EADB" />
+                      <XAxis dataKey="status" stroke="#6E7464" fontSize={11} />
+                      <YAxis stroke="#6E7464" fontSize={11} allowDecimals={false} />
                       <RechartsTooltip />
                       <Bar dataKey="count" name="Products" radius={[6, 6, 0, 0]}>
                         {stockDistributionData.map((entry, index) => (
@@ -507,7 +821,7 @@ export default function Dashboard() {
       </Grid>
 
       {/* ── Recent Price Adjustments Audit Table ─────────────────────────────── */}
-      <Card sx={{ borderRadius: 3, border: '1px solid #E2E8F0', mb: 4 }}>
+      <Card sx={{ borderRadius: 3, border: `1px solid ${OLIVE_TOKENS.border}`, mb: 4 }}>
         <CardContent sx={{ p: 3 }}>
           <Box
             sx={{

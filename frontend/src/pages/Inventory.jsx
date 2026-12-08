@@ -423,9 +423,13 @@ export default function Inventory() {
           value={selectedTab}
           onChange={(_, newTab) => setSelectedTab(newTab)}
           sx={{
-            minHeight: 40,
+            minHeight: 42,
+            backgroundColor: '#FFFFFF',
+            borderRadius: 2.5,
+            px: 1,
+            border: '1px solid #DCE2C8',
             '& .MuiTab-root': {
-              minHeight: 40,
+              minHeight: 42,
               textTransform: 'none',
               fontWeight: 600,
               fontSize: '0.875rem',
@@ -547,8 +551,8 @@ export default function Inventory() {
                           label={product.category || 'General'}
                           size="small"
                           sx={{
-                            backgroundColor: '#EEF2FF',
-                            color: '#4F46E5',
+                            backgroundColor: '#EEF2E6',
+                            color: '#285C35',
                             fontWeight: 600,
                             fontSize: '0.75rem',
                           }}
