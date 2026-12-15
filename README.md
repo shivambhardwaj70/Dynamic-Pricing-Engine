@@ -11,27 +11,34 @@ An enterprise-grade, rule-based pricing recommendation system with Explainable A
 * ⚡ **Production API (Render)**: [https://dynamic-pricing-engine-backend.onrender.com/api](https://dynamic-pricing-engine-backend.onrender.com/api)
 
 ---
+### Architecture
+```mermaid
+graph TD
+    A[React Frontend · Vercel]
 
-## 📸 System Overview & Core Capabilities
+    B[Node.js / Express Backend · Render]
+    C[(MongoDB Atlas · Mongoose)]
+    D[4-Rule Pricing Engine]
+    E[Google Gemini AI · XAI Service]
+    F[Competitor Pricing Data]
+    G[Price History & Audit Logs]
 
+    A <-->|REST API · JSON/HTTP| B
+
+    B <--> C
+    B <--> D
+    B <--> E
+    B <--> F
+    B --> G
+    G --> C
+
+    D -->|Deterministic Price| B
+    E -->|Pricing Explanation| B
+    F -->|Competitor Insights| B
+
+    B -->|Recommended Price + Explanation| A
 ```
-┌──────────────────────────────────────────────────────────────────────────────────┐
-│                             FULL-STACK ARCHITECTURE                              │
-└────────────────────────────────────────┬─────────────────────────────────────────┘
-                                         │
-        ┌────────────────────────────────┴────────────────────────────────┐
-        │                                                                 │
-        ▼                                                                 ▼
-┌───────────────────────────────┐               ┌─────────────────────────────────┐
-│       FRONTEND (Vite+React)   │               │       BACKEND (Node/Express)    │
-│  • React 18 SPA + React Router│   REST APIs   │  • MVC + Service Architecture   │
-│  • Material UI (MUI v6) Theme │ ────────────► │  • 4-Rule Pricing Engine        │
-│  • Recharts Telemetry Visuals │  (JSON / HTTP)│  • Google Gemini AI XAI Service │
-│  • React.lazy() Code-Splitting│ ◄──────────── │  • MongoDB Atlas / Mongoose     │
-│  • Toast Notification System  │               │  • Jest Automated Test Suite    │
-└───────────────────────────────┘               └─────────────────────────────────┘
-```
-
+    
 ### The 5 Frontend Screens
 1. **Executive Dashboard (`/`)**: High-level KPIs, isolated product pricing curves with Recharts, inventory health distributions, and real-time audit logs.
 2. **Product Catalog (`/products`)**: Complete CRUD operations for catalog products with instant search filtering.
@@ -173,4 +180,3 @@ npm run dev
 * **Atomic Cascade Deletion**: Deleting a product automatically triggers an atomic MongoDB transaction that purges associated inventory documents via `Inventory.deleteMany({ productId: id })`, preventing orphaned records.
 * **Defensive Normalization**: Inventory queries automatically filter out unreferenced documents to maintain 100% UI stability.
 * **Jest Test Suite**: Validates Rule 1 (+10%), Rule 2 (-10%), Rule 3 (-5%), Rule 4 (+3%), multi-rule combinations, safety guardrails (50%-200%), and deterministic AI fallback generation.
-
