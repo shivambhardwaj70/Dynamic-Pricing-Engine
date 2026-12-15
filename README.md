@@ -14,27 +14,19 @@ An enterprise-grade, rule-based pricing recommendation system with Explainable A
 ### Architecture
 ```mermaid
 graph TD
-    A[React Frontend · Vercel]
+    A[React Frontend · Vercel] -->|REST API · JSON/HTTP| B[Node.js / Express Backend · Render]
 
-    B[Node.js / Express Backend · Render]
-    C[(MongoDB Atlas · Mongoose)]
-    D[4-Rule Pricing Engine]
-    E[Google Gemini AI · XAI Service]
-    F[Competitor Pricing Data]
-    G[Price History & Audit Logs]
+    B --> C[(MongoDB Atlas · Mongoose)]
+    B --> D[4-Rule Pricing Engine]
+    B --> E[Google Gemini AI · XAI Service]
+    B --> F[Competitor Pricing Data]
 
-    A <-->|REST API · JSON/HTTP| B
-
-    B <--> C
-    B <--> D
-    B <--> E
-    B <--> F
-    B --> G
-    G --> C
-
-    D -->|Deterministic Price| B
+    D -->|Deterministic Price Calculation| B
     E -->|Pricing Explanation| B
-    F -->|Competitor Insights| B
+    F -->|Competitor Price Insights| B
+
+    B --> G[Price History & Audit Logs]
+    G --> C
 
     B -->|Recommended Price + Explanation| A
 ```
