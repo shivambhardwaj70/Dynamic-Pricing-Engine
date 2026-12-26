@@ -20,6 +20,17 @@ const errorHandler = (err, req, res, next) => {
     message = `Invalid format for field: ${err.path}`;
   }
 
+  // Handle MongoDB Duplicate Key Error (e.g., unique email race condition)
+  if (err.code === 11000) {
+    statusCode = 409;
+    const duplicateField = err.keyPattern ? Object.keys(err.keyPattern)[0] : 'field';
+    if (duplicateField === 'email') {
+      message = 'An account with this email already exists';
+    } else {
+      message = `Duplicate value for ${duplicateField}`;
+    }
+  }
+
   res.status(statusCode).json({
     success: false,
     message,

@@ -3,6 +3,7 @@ const cors = require('cors');
 const morgan = require('morgan');
 
 const healthRoutes = require('./routes/health.routes');
+const authRoutes = require('./routes/auth.routes');
 const productRoutes = require('./routes/product.routes');
 const inventoryRoutes = require('./routes/inventory.routes');
 const competitorRoutes = require('./routes/competitor.routes');
@@ -23,6 +24,7 @@ if (process.env.NODE_ENV !== 'test') {
 
 // 2. API Routes
 app.use('/api/health', healthRoutes);
+app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
 app.use('/api/inventory', inventoryRoutes);
 app.use('/api/competitor-prices', competitorRoutes);
