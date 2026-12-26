@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const cookieParser = require('cookie-parser');
 const morgan = require('morgan');
 
 const healthRoutes = require('./routes/health.routes');
@@ -13,9 +14,34 @@ const errorHandler = require('./middleware/errorHandler');
 
 const app = express();
 
+// Build explicit allowed origins list for credentialed (cookie-based) CORS requests.
+// Wildcard '*' cannot be used when credentials: true is enabled.
+const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+if (process.env.NODE_ENV !== 'production' && !allowedOrigins.includes('http://localhost:5173')) {
+  allowedOrigins.push('http://localhost:5173');
+}
+
 // 1. Core Middlewares
-app.use(cors());
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Allow requests with no Origin header (e.g., curl, Postman, server-to-server, Supertest)
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      const corsError = new Error(`Origin ${origin} is not allowed by CORS`);
+      corsError.statusCode = 403;
+      return callback(corsError);
+    },
+    credentials: true,
+  })
+);
 app.use(express.json());
+app.use(cookieParser());
 
 // Log HTTP requests in non-test environments
 if (process.env.NODE_ENV !== 'test') {

@@ -1,10 +1,17 @@
 const bcrypt = require('bcryptjs');
 const request = require('supertest');
 const mongoose = require('mongoose');
+
+// Configure test-only JWT secrets before loading the app
+process.env.JWT_ACCESS_SECRET = 'test-access-secret-for-jest-only-123456';
+process.env.JWT_REFRESH_SECRET = 'test-refresh-secret-for-jest-only-654321';
+
 const app = require('../src/app');
 const User = require('../src/models/User');
+const RefreshToken = require('../src/models/RefreshToken');
+const { hashToken, generateRefreshToken } = require('../src/utils/jwt');
 
-describe('Phase 2: User Model & Registration API', () => {
+describe('Phase 2 & 3: User Model, Registration, Login, JWT & Cookies', () => {
   afterEach(() => {
     jest.restoreAllMocks();
   });
@@ -18,23 +25,19 @@ describe('Phase 2: User Model & Registration API', () => {
         authProvider: 'local',
       });
 
-      // Trigger schema validation
       await user.validate();
-      expect(user.email).toBe('shivam@example.com'); // lowercased automatically
+      expect(user.email).toBe('shivam@example.com');
       expect(user.role).toBe('user');
       expect(user.emailVerified).toBe(false);
 
-      // Simulate bcrypt hashing directly as the pre-save hook does
       const salt = await bcrypt.genSalt(12);
       user.password = await bcrypt.hash('Password123', salt);
 
       expect(user.password).not.toBe('Password123');
       expect(user.password.startsWith('$2')).toBe(true);
 
-      const isMatch = await user.comparePassword('Password123');
-      const isWrong = await user.comparePassword('WrongPass1');
-      expect(isMatch).toBe(true);
-      expect(isWrong).toBe(false);
+      expect(await user.comparePassword('Password123')).toBe(true);
+      expect(await user.comparePassword('WrongPass1')).toBe(false);
     });
 
     it('never exposes password or __v when serialized with toJSON()', () => {
@@ -170,6 +173,183 @@ describe('Phase 2: User Model & Registration API', () => {
       expect(res.body.data.user.role).toBe('user');
       expect(res.body.data.user.emailVerified).toBe(false);
       expect(res.body.data.user.email).toBe('seller@example.com');
+    });
+  });
+
+  describe('POST /api/auth/login', () => {
+    it('returns 400 when email or password is missing', async () => {
+      const res = await request(app).post('/api/auth/login').send({ email: 'a@b.com' });
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+    });
+
+    it('returns 401 for non-existent user with generic error message', async () => {
+      jest.spyOn(User, 'findOne').mockReturnValue({
+        select: jest.fn().mockResolvedValue(null),
+      });
+
+      const res = await request(app)
+        .post('/api/auth/login')
+        .send({ email: 'ghost@example.com', password: 'Password123' });
+
+      expect(res.status).toBe(401);
+      expect(res.body.message).toBe('Invalid email or password');
+    });
+
+    it('returns 401 for incorrect password', async () => {
+      const userDoc = {
+        _id: new mongoose.Types.ObjectId(),
+        name: 'Shivam',
+        email: 'shivam@example.com',
+        authProvider: 'local',
+        password: 'hashed-password',
+        comparePassword: jest.fn().mockResolvedValue(false),
+      };
+      jest.spyOn(User, 'findOne').mockReturnValue({
+        select: jest.fn().mockResolvedValue(userDoc),
+      });
+
+      const res = await request(app)
+        .post('/api/auth/login')
+        .send({ email: 'shivam@example.com', password: 'WrongPassword1' });
+
+      expect(res.status).toBe(401);
+      expect(res.body.message).toBe('Invalid email or password');
+    });
+
+    it('issues HttpOnly accessToken & refreshToken cookies and stores hashed refresh token', async () => {
+      const userId = new mongoose.Types.ObjectId();
+      const userDoc = {
+        _id: userId,
+        name: 'Shivam',
+        email: 'shivam@example.com',
+        authProvider: 'local',
+        emailVerified: false,
+        avatar: '',
+        role: 'user',
+        password: 'hashed-password',
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+        comparePassword: jest.fn().mockResolvedValue(true),
+      };
+
+      jest.spyOn(User, 'findOne').mockReturnValue({
+        select: jest.fn().mockResolvedValue(userDoc),
+      });
+      const tokenCreateSpy = jest.spyOn(RefreshToken, 'create').mockResolvedValue({});
+
+      const res = await request(app)
+        .post('/api/auth/login')
+        .send({ email: 'Shivam@Example.com', password: 'Password123' });
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.user.password).toBeUndefined();
+
+      // Verify both cookies are set with HttpOnly flag
+      const cookies = res.headers['set-cookie'];
+      expect(cookies).toBeDefined();
+      const accessCookie = cookies.find((c) => c.startsWith('accessToken='));
+      const refreshCookie = cookies.find((c) => c.startsWith('refreshToken='));
+      expect(accessCookie).toContain('HttpOnly');
+      expect(refreshCookie).toContain('HttpOnly');
+      expect(refreshCookie).toContain('Path=/api/auth');
+
+      // Verify DB stores ONLY a SHA-256 hash, never the raw JWT
+      expect(tokenCreateSpy).toHaveBeenCalledTimes(1);
+      const savedDoc = tokenCreateSpy.mock.calls[0][0];
+      expect(savedDoc.userId).toEqual(userId);
+      expect(savedDoc.tokenHash).toMatch(/^[a-f0-9]{64}$/);
+    });
+  });
+
+  describe('POST /api/auth/refresh', () => {
+    it('returns 401 when refreshToken cookie is missing', async () => {
+      const res = await request(app).post('/api/auth/refresh');
+      expect(res.status).toBe(401);
+      expect(res.body.success).toBe(false);
+    });
+
+    it('rotates a valid refresh token and revokes the old one', async () => {
+      const userId = new mongoose.Types.ObjectId();
+      const userDoc = {
+        _id: userId,
+        name: 'Shivam',
+        email: 'shivam@example.com',
+        authProvider: 'local',
+        emailVerified: false,
+        avatar: '',
+        role: 'user',
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      };
+
+      const oldRefreshToken = generateRefreshToken(userDoc);
+      const oldRecord = {
+        userId,
+        tokenHash: hashToken(oldRefreshToken),
+        expiresAt: new Date(Date.now() + 60_000),
+        revokedAt: null,
+        replacedByTokenHash: null,
+        save: jest.fn().mockResolvedValue(true),
+      };
+
+      jest.spyOn(RefreshToken, 'findOne').mockResolvedValue(oldRecord);
+      jest.spyOn(User, 'findById').mockResolvedValue(userDoc);
+      jest.spyOn(RefreshToken, 'create').mockResolvedValue({});
+
+      const res = await request(app)
+        .post('/api/auth/refresh')
+        .set('Cookie', [`refreshToken=${oldRefreshToken}`]);
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(oldRecord.revokedAt).toBeInstanceOf(Date);
+      expect(oldRecord.replacedByTokenHash).toMatch(/^[a-f0-9]{64}$/);
+      expect(oldRecord.save).toHaveBeenCalledTimes(1);
+    });
+
+    it('detects refresh token reuse and revokes all active user sessions', async () => {
+      const userId = new mongoose.Types.ObjectId();
+      const reusedToken = generateRefreshToken({ _id: userId });
+
+      jest.spyOn(RefreshToken, 'findOne').mockResolvedValue({
+        userId,
+        tokenHash: hashToken(reusedToken),
+        expiresAt: new Date(Date.now() + 60_000),
+        revokedAt: new Date(Date.now() - 5_000), // already revoked!
+      });
+      const revokeAllSpy = jest.spyOn(RefreshToken, 'updateMany').mockResolvedValue({});
+
+      const res = await request(app)
+        .post('/api/auth/refresh')
+        .set('Cookie', [`refreshToken=${reusedToken}`]);
+
+      expect(res.status).toBe(401);
+      expect(revokeAllSpy).toHaveBeenCalledWith(
+        { userId, revokedAt: null },
+        expect.objectContaining({ revokedAt: expect.any(Date) })
+      );
+    });
+  });
+
+  describe('POST /api/auth/logout', () => {
+    it('revokes refresh token hash in DB and clears both auth cookies', async () => {
+      const rawToken = generateRefreshToken({ _id: new mongoose.Types.ObjectId() });
+      const updateSpy = jest.spyOn(RefreshToken, 'updateOne').mockResolvedValue({});
+
+      const res = await request(app)
+        .post('/api/auth/logout')
+        .set('Cookie', [`refreshToken=${rawToken}`]);
+
+      expect(res.status).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(updateSpy).toHaveBeenCalledWith(
+        { tokenHash: hashToken(rawToken), revokedAt: null },
+        expect.objectContaining({ revokedAt: expect.any(Date) })
+      );
+
+      const cookies = res.headers['set-cookie'];
+      expect(cookies.some((c) => c.startsWith('accessToken=;'))).toBe(true);
+      expect(cookies.some((c) => c.startsWith('refreshToken=;'))).toBe(true);
     });
   });
 });

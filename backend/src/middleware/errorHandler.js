@@ -31,6 +31,17 @@ const errorHandler = (err, req, res, next) => {
     }
   }
 
+  // Handle JWT signature or expiration errors
+  if (err.name === 'JsonWebTokenError') {
+    statusCode = 401;
+    message = 'Invalid authentication token';
+  }
+
+  if (err.name === 'TokenExpiredError') {
+    statusCode = 401;
+    message = 'Authentication token has expired';
+  }
+
   res.status(statusCode).json({
     success: false,
     message,
