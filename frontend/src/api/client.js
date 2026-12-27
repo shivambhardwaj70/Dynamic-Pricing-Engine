@@ -3,14 +3,12 @@
  *
  * Centralized Axios instance for all backend API calls.
  *
- * WHY this file exists:
- *   Rather than hard-coding the backend URL in every component, we configure
- *   Axios once here. All pages import this `apiClient` and call `.get()`,
- *   `.post()`, etc. — if the backend URL ever changes, we update ONE file.
- *
- * Base URL resolution (priority order):
- *   1. VITE_API_BASE_URL from .env  (e.g. for production deployment)
- *   2. Falls back to http://localhost:5001/api  (local development default)
+ * Security & Session Handling:
+ *  - `withCredentials: true`: Tells the browser to automatically include HttpOnly
+ *    auth cookies (accessToken & refreshToken) on every API request.
+ *  - 401 Silent Refresh Interceptor: If an access token expires (401), automatically
+ *    calls POST /api/auth/refresh ONCE (deduplicated across parallel requests) and
+ *    retries the original request seamlessly.
  */
 import axios from 'axios';
 
@@ -19,51 +17,92 @@ const BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5001/api
 const apiClient = axios.create({
   baseURL: BASE_URL,
   timeout: 15000, // 15-second timeout — avoids hanging requests
+  withCredentials: true, // Required for HttpOnly cookie authentication
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// ─── Request Interceptor ────────────────────────────────────────────────────
-// Runs before every outgoing request. Useful for attaching auth tokens later.
-apiClient.interceptors.request.use(
-  (config) => {
-    // Future: attach JWT token from localStorage if auth is added
-    // const token = localStorage.getItem('token');
-    // if (token) config.headers.Authorization = `Bearer ${token}`;
-    return config;
-  },
-  (error) => Promise.reject(error)
-);
+// Callback registered by AuthContext so failed refreshes cleanly clear React auth state
+let onAuthFailure = null;
+export const setAuthFailureHandler = (handler) => {
+  onAuthFailure = handler;
+};
+
+// Shared promise ensures concurrent 401 responses (e.g. Dashboard Promise.all)
+// trigger ONLY ONE /auth/refresh request instead of racing and triggering reuse detection.
+let refreshPromise = null;
+
+const AUTH_ENDPOINTS_WITHOUT_REFRESH = [
+  '/auth/login',
+  '/auth/register',
+  '/auth/refresh',
+  '/auth/logout',
+  '/auth/google',
+];
+
+const shouldSkipRefresh = (url = '') =>
+  AUTH_ENDPOINTS_WITHOUT_REFRESH.some((endpoint) => url.includes(endpoint));
 
 // ─── Response Interceptor ───────────────────────────────────────────────────
-// Runs after every response. Normalises errors so components see a consistent
-// error shape:  { message: string, status: number }
 apiClient.interceptors.response.use(
   (response) => response, // 2xx responses pass through unchanged
-  (error) => {
+  async (error) => {
+    const originalRequest = error.config || {};
+    const status = error.response?.status || 0;
+
+    // Attempt silent token refresh once for expired access tokens on protected APIs
+    if (status === 401 && !originalRequest._retry && !shouldSkipRefresh(originalRequest.url)) {
+      originalRequest._retry = true;
+
+      try {
+        if (!refreshPromise) {
+          refreshPromise = apiClient.post('/auth/refresh').finally(() => {
+            refreshPromise = null;
+          });
+        }
+
+        await refreshPromise;
+        // Retry the original request now that the browser holds the fresh accessToken cookie
+        return apiClient(originalRequest);
+      } catch (refreshError) {
+        if (typeof onAuthFailure === 'function') {
+          onAuthFailure();
+        }
+        const message =
+          refreshError.message ||
+          refreshError.response?.data?.message ||
+          'Session expired. Please log in again.';
+        return Promise.reject({ message, status: 401, originalError: refreshError });
+      }
+    }
+
     const message =
       error.response?.data?.message ||
       error.message ||
       'An unexpected error occurred. Please try again.';
-    const status = error.response?.status || 0;
 
-    // Log to console in development for quick debugging
     if (import.meta.env.DEV) {
       console.error(`[API Error] ${status}: ${message}`, error);
     }
 
-    // Re-throw a normalised error object for components to catch
     return Promise.reject({ message, status, originalError: error });
   }
 );
 
 export default apiClient;
 
-// ─── Convenience named exports for each domain ──────────────────────────────
-// Components can do:  import { productsApi } from '../api/client'
-// instead of:        import apiClient from '../api/client'; apiClient.get('/products')
+// ─── Authentication Endpoints ───────────────────────────────────────────────
+export const authApi = {
+  register: (data) => apiClient.post('/auth/register', data),
+  login: (data) => apiClient.post('/auth/login', data),
+  logout: () => apiClient.post('/auth/logout'),
+  refresh: () => apiClient.post('/auth/refresh'),
+  getMe: () => apiClient.get('/auth/me'),
+  googleAuth: (credential) => apiClient.post('/auth/google', { credential }),
+};
 
+// ─── Domain Endpoints ───────────────────────────────────────────────────────
 export const productsApi = {
   getAll: () => apiClient.get('/products'),
   getById: (id) => apiClient.get(`/products/${id}`),

@@ -18,13 +18,20 @@ import {
   Tooltip,
   CircularProgress,
   ButtonBase,
+  Avatar,
+  Menu,
+  MenuItem,
+  ListItemIcon,
+  Divider,
 } from '@mui/material';
 import BoltRoundedIcon from '@mui/icons-material/BoltRounded';
 import FiberManualRecordRoundedIcon from '@mui/icons-material/FiberManualRecordRounded';
 import ViewInArRoundedIcon from '@mui/icons-material/ViewInArRounded';
+import LogoutRoundedIcon from '@mui/icons-material/LogoutRounded';
 import { healthApi } from '../../api/client';
 import { OLIVE_TOKENS } from '../../theme/index';
 import { useMotion } from '../common/MotionContext';
+import { useAuth } from '../../context/AuthContext';
 
 const NAV_ITEMS = [
   { label: 'Dashboard', path: '/', exact: true },
@@ -38,6 +45,26 @@ export default function Topbar() {
   const location = useLocation();
   const navigate = useNavigate();
   const { motionEnabled, toggleMotion } = useMotion();
+  const { user, logout } = useAuth();
+
+  // User account dropdown menu state
+  const [menuAnchorEl, setMenuAnchorEl] = useState(null);
+  const menuOpen = Boolean(menuAnchorEl);
+
+  const handleOpenMenu = (event) => setMenuAnchorEl(event.currentTarget);
+  const handleCloseMenu = () => setMenuAnchorEl(null);
+  const handleLogout = async () => {
+    handleCloseMenu();
+    await logout();
+    navigate('/login', { replace: true });
+  };
+
+  const userInitials = (user?.name || user?.email || 'U')
+    .split(/\s+/)
+    .map((part) => part[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
 
   // Backend health state (live polling preserved)
   const [apiStatus, setApiStatus] = useState('checking'); // 'online' | 'offline' | 'checking'
@@ -252,6 +279,94 @@ export default function Topbar() {
               </Box>
             </ButtonBase>
           </Tooltip>
+
+          {user && (
+            <>
+              <Tooltip title="Account" arrow>
+                <ButtonBase
+                  onClick={handleOpenMenu}
+                  aria-controls={menuOpen ? 'account-menu' : undefined}
+                  aria-haspopup="true"
+                  aria-expanded={menuOpen ? 'true' : undefined}
+                  sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 1,
+                    backgroundColor: '#FFFFFF',
+                    border: `1px solid ${OLIVE_TOKENS.border}`,
+                    borderRadius: 20,
+                    pl: 0.5,
+                    pr: { xs: 0.5, md: 1.5 },
+                    py: 0.35,
+                    boxShadow: '0 2px 6px rgba(34, 34, 34, 0.06)',
+                  }}
+                >
+                  <Avatar
+                    src={user.avatar || undefined}
+                    alt={user.name || 'User'}
+                    sx={{
+                      width: 26,
+                      height: 26,
+                      fontSize: '0.7rem',
+                      fontWeight: 700,
+                      backgroundColor: OLIVE_TOKENS.primary,
+                      color: '#FFFFFF',
+                    }}
+                  >
+                    {userInitials}
+                  </Avatar>
+                  <Typography
+                    sx={{
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      color: OLIVE_TOKENS.textPrimary,
+                      display: { xs: 'none', md: 'block' },
+                      maxWidth: 110,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {user.name}
+                  </Typography>
+                </ButtonBase>
+              </Tooltip>
+
+              <Menu
+                id="account-menu"
+                anchorEl={menuAnchorEl}
+                open={menuOpen}
+                onClose={handleCloseMenu}
+                transformOrigin={{ horizontal: 'right', vertical: 'top' }}
+                anchorOrigin={{ horizontal: 'right', vertical: 'bottom' }}
+                PaperProps={{
+                  sx: {
+                    mt: 1,
+                    minWidth: 210,
+                    borderRadius: 3,
+                    border: `1px solid ${OLIVE_TOKENS.border}`,
+                    boxShadow: '0 10px 28px rgba(34,34,34,0.12)',
+                  },
+                }}
+              >
+                <Box sx={{ px: 2, py: 1.25 }}>
+                  <Typography sx={{ fontSize: '0.85rem', fontWeight: 700, color: OLIVE_TOKENS.textPrimary }}>
+                    {user.name}
+                  </Typography>
+                  <Typography sx={{ fontSize: '0.75rem', color: OLIVE_TOKENS.textSecondary }} noWrap>
+                    {user.email}
+                  </Typography>
+                </Box>
+                <Divider />
+                <MenuItem onClick={handleLogout} sx={{ py: 1.1, fontSize: '0.85rem', fontWeight: 600 }}>
+                  <ListItemIcon sx={{ minWidth: 32 }}>
+                    <LogoutRoundedIcon fontSize="small" sx={{ color: '#B91C1C' }} />
+                  </ListItemIcon>
+                  Log out
+                </MenuItem>
+              </Menu>
+            </>
+          )}
         </Box>
       </Toolbar>
     </AppBar>

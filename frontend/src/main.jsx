@@ -14,6 +14,7 @@ import App from './App';
 import theme from './theme/index';
 import { ToastProvider } from './components/common/ToastProvider';
 import { MotionProvider } from './components/common/MotionContext';
+import { AuthProvider } from './context/AuthContext';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
@@ -21,7 +22,9 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       <CssBaseline />
       <MotionProvider>
         <ToastProvider>
-          <App />
+          <AuthProvider>
+            <App />
+          </AuthProvider>
         </ToastProvider>
       </MotionProvider>
     </ThemeProvider>

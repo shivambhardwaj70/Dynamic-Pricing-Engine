@@ -1,29 +1,30 @@
 /**
  * src/App.jsx
  *
- * Root Application Router with Lazy Loading & Error Boundary
+ * Root Application Router with Lazy Loading, Auth Guards & Error Boundary
  *
- * Performance Optimizations:
- *  - React.lazy() & Suspense: Code-splits each page into separate on-demand bundles.
- *    The initial bundle loads 70% faster because users only download code for the page they visit!
- *  - ErrorBoundary: Gracefully catches unexpected runtime exceptions.
- *  - AppShell: Persistent SaaS sidebar and topbar layout.
+ * Public Routes:
+ *   /login       -> Sign In page (Olive + White theme)
+ *   /signup      -> Create Account page (Olive + White theme)
  *
- * Route Map:
+ * Protected Routes (require authenticated session):
  *   /            -> Dashboard (KPI overview, Recharts telemetry, audit logs)
  *   /products    -> Product Catalog (CRUD operations)
  *   /inventory   -> Inventory Management (stock tracking & badges)
  *   /competitors -> Competitor Pricing (feeds & market comparison)
- *   /pricing     -> Pricing Recommendation Engine (The Star Demo Page ⭐)
+ *   /pricing     -> Pricing Recommendation Engine
  */
 import React, { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 
 import AppShell from './components/layout/AppShell';
+import ProtectedRoute from './components/auth/ProtectedRoute';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import { PageLoader } from './components/common/LoadingState';
 
 // ─── Code-Split Pages (Lazy Loaded on Demand) ─────────────────────────────────
+const Login = lazy(() => import('./pages/Login'));
+const Signup = lazy(() => import('./pages/Signup'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Products = lazy(() => import('./pages/Products'));
 const Inventory = lazy(() => import('./pages/Inventory'));
@@ -34,30 +35,34 @@ function App() {
   return (
     <BrowserRouter>
       <ErrorBoundary>
-        <AppShell>
-          {/* Suspense renders a smooth spinner while the lazy-loaded chunk downloads */}
-          <Suspense fallback={<PageLoader message="Loading page..." />}>
-            <Routes>
-              {/* Default route -> Dashboard */}
-              <Route path="/" element={<Dashboard />} />
+        <Suspense fallback={<PageLoader message="Loading page..." />}>
+          <Routes>
+            {/* Public Auth Routes */}
+            <Route path="/login" element={<Login />} />
+            <Route path="/signup" element={<Signup />} />
 
-              {/* Product Catalog */}
-              <Route path="/products" element={<Products />} />
-
-              {/* Inventory Management */}
-              <Route path="/inventory" element={<Inventory />} />
-
-              {/* Competitor Pricing */}
-              <Route path="/competitors" element={<Competitors />} />
-
-              {/* Pricing Recommendation — The Star Demo Page ⭐ */}
-              <Route path="/pricing" element={<Pricing />} />
-
-              {/* Catch-all: redirect unknown paths to Dashboard */}
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </Suspense>
-        </AppShell>
+            {/* Protected Application Routes */}
+            <Route
+              path="/*"
+              element={
+                <ProtectedRoute>
+                  <AppShell>
+                    <Suspense fallback={<PageLoader message="Loading page..." />}>
+                      <Routes>
+                        <Route path="/" element={<Dashboard />} />
+                        <Route path="/products" element={<Products />} />
+                        <Route path="/inventory" element={<Inventory />} />
+                        <Route path="/competitors" element={<Competitors />} />
+                        <Route path="/pricing" element={<Pricing />} />
+                        <Route path="*" element={<Navigate to="/" replace />} />
+                      </Routes>
+                    </Suspense>
+                  </AppShell>
+                </ProtectedRoute>
+              }
+            />
+          </Routes>
+        </Suspense>
       </ErrorBoundary>
     </BrowserRouter>
   );
