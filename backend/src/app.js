@@ -11,8 +11,13 @@ const competitorRoutes = require('./routes/competitor.routes');
 const pricingRoutes = require('./routes/pricing.routes');
 const notFoundHandler = require('./middleware/notFound');
 const errorHandler = require('./middleware/errorHandler');
+const { createCsrfOriginGuard } = require('./middleware/csrf.middleware');
 
 const app = express();
+
+// Trust the first reverse proxy (required on Render/Heroku so req.ip works for
+// rate limiting and HTTPS detection works for secure cookies).
+app.set('trust proxy', 1);
 
 // Build explicit allowed origins list for credentialed (cookie-based) CORS requests.
 // Wildcard '*' cannot be used when credentials: true is enabled.
@@ -42,6 +47,7 @@ app.use(
 );
 app.use(express.json());
 app.use(cookieParser());
+app.use(createCsrfOriginGuard(allowedOrigins));
 
 // Log HTTP requests in non-test environments
 if (process.env.NODE_ENV !== 'test') {
