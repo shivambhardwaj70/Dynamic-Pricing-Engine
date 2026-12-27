@@ -287,33 +287,33 @@ sequenceDiagram
     User->>FE: Click "Continue with Google"
     FE->>GSI: Authenticate user (client_id = VITE_GOOGLE_CLIENT_ID)
     GSI-->>FE: Signed Google ID Token (response.credential)
-    FE->>BE: POST /api/auth/google { credential }
-    BE->>GAL: verifyIdToken({ idToken: credential, audience: GOOGLE_CLIENT_ID })
+    FE->>BE: POST /api/auth/google with response.credential
+    BE->>GAL: verifyIdToken(idToken, audience = GOOGLE_CLIENT_ID)
     alt Invalid token or audience mismatch
         GAL-->>BE: Throws verification error
-        BE-->>FE: 401 Unauthorized ("Invalid or expired Google authentication token")
+        BE-->>FE: 401 Unauthorized (Invalid or expired Google token)
     else Valid Google ID Token
-        GAL-->>BE: Verified payload { sub, email, email_verified, name, picture }
-        alt email_verified !== true
-            BE-->>FE: 401 Unauthorized ("Google account email must be verified")
+        GAL-->>BE: Verified payload (sub, email, email_verified, name, picture)
+        alt Google email is not verified
+            BE-->>FE: 401 Unauthorized (Google account email must be verified)
         else Email verified
-            BE->>DB: User.findOne({ googleId: sub })
+            BE->>DB: User.findOne(googleId = sub)
             alt Existing Google user
                 DB-->>BE: User document
                 BE->>JWT: issueSessionTokens(res, user)
                 JWT->>DB: Save hashed refreshToken
-                JWT-->>FE: 200 OK { user } + HttpOnly DynaPricer JWT cookies
+                JWT-->>FE: 200 OK with user and HttpOnly DynaPricer JWT cookies
             else No googleId match
-                BE->>DB: User.findOne({ email: normalizedEmail })
+                BE->>DB: User.findOne(email = normalizedEmail)
                 alt Existing local email/password account
                     DB-->>BE: Local User document
-                    BE-->>FE: 409 Conflict (no automatic linking; sign in with password)
+                    BE-->>FE: 409 Conflict (no auto-linking, sign in with password)
                 else Brand-new user
-                    BE->>DB: User.create({ name, email, authProvider: "google", googleId: sub, emailVerified: true })
+                    BE->>DB: User.create(name, email, authProvider="google", googleId=sub, emailVerified=true)
                     DB-->>BE: Created User document
                     BE->>JWT: issueSessionTokens(res, user)
                     JWT->>DB: Save hashed refreshToken
-                    JWT-->>FE: 201 Created { user } + HttpOnly DynaPricer JWT cookies
+                    JWT-->>FE: 201 Created with user and HttpOnly DynaPricer JWT cookies
                 end
             end
         end
