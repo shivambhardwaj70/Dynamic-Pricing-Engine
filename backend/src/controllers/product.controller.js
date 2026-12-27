@@ -1,72 +1,69 @@
 const mongoose = require('mongoose');
 const Product = require('../models/Product');
 const Inventory = require('../models/Inventory');
+const CompetitorPrice = require('../models/CompetitorPrice');
+const PriceHistory = require('../models/PriceHistory');
 
 /**
- * @desc    Create a new product
+ * @desc    Create a new product owned by the authenticated user
  * @route   POST /api/products
- * @access  Public (Admin in full architecture)
+ * @access  Private
  */
 const createProduct = async (req, res, next) => {
   try {
-    // 1. Fetch data sent by the client inside the request body (req.body)
+    // 1. Explicitly pick allowed fields only — NEVER trust userId from req.body!
     const { productName, category, currentPrice } = req.body;
 
-    // 2. Store product in MongoDB using Mongoose Product model
+    // 2. Store product owned by req.user._id (derived from verified JWT)
     const product = await Product.create({
+      userId: req.user._id,
       productName,
       category,
       currentPrice,
     });
 
-    // 3. Send response back with HTTP status 201 (Created) and the newly created product
     res.status(201).json({
       success: true,
       message: 'Product created successfully',
       data: product,
     });
   } catch (error) {
-    // 4. Passes any validation or database errors to the centralized errorHandler
     next(error);
   }
 };
 
 /**
- * @desc    Get all products
+ * @desc    Get all products belonging to the authenticated user
  * @route   GET /api/products
- * @access  Public
+ * @access  Private
  */
 const getAllProducts = async (req, res, next) => {
   try {
-    // 1. Query MongoDB for all products, sorted by newest first (-1 means descending)
-    const products = await Product.find().sort({ createdAt: -1 });
+    const products = await Product.find({ userId: req.user._id }).sort({ createdAt: -1 });
 
-    // 2. Send response back with HTTP status 200 (OK), product count, and array of products
     res.status(200).json({
       success: true,
       count: products.length,
       data: products,
     });
   } catch (error) {
-    // 3. Forward unexpected database errors to centralized errorHandler
     next(error);
   }
 };
 
 /**
- * @desc    Get a single product by its MongoDB _id
+ * @desc    Get a single product by ID (must be owned by authenticated user)
  * @route   GET /api/products/:id
- * @access  Public
+ * @access  Private
  */
 const getProductById = async (req, res, next) => {
   try {
-    // 1. Extract product ID from the URL path parameter (:id -> req.params.id)
     const { id } = req.params;
 
-    // 2. Query MongoDB by its unique _id
-    const product = await Product.findById(id);
+    // Filtering by BOTH _id AND userId prevents IDOR attacks.
+    // Returns 404 whether the product doesn't exist or belongs to another user.
+    const product = await Product.findOne({ _id: id, userId: req.user._id });
 
-    // 3. If product does not exist in database, return 404 (Not Found)
     if (!product) {
       return res.status(404).json({
         success: false,
@@ -74,40 +71,31 @@ const getProductById = async (req, res, next) => {
       });
     }
 
-    // 4. Return the found product with HTTP status 200 (OK)
     res.status(200).json({
       success: true,
       data: product,
     });
   } catch (error) {
-    // 5. Passes invalid ID format (CastError) or DB errors to centralized errorHandler
     next(error);
   }
 };
 
 /**
- * @desc    Update an existing product by its ID
+ * @desc    Update an existing product owned by the authenticated user
  * @route   PUT /api/products/:id
- * @access  Public
+ * @access  Private
  */
 const updateProduct = async (req, res, next) => {
   try {
-    // 1. Extract product ID from the URL path parameter
     const { id } = req.params;
-
-    // 2. Extract updated fields sent in request body
     const { productName, category, currentPrice } = req.body;
 
-    // 3. Find product by ID and update it in MongoDB
-    // - { new: true } returns the newly updated document instead of the old one
-    // - { runValidators: true } ensures Mongoose schema validations (like min: 0) run on update
-    const updatedProduct = await Product.findByIdAndUpdate(
-      id,
+    const updatedProduct = await Product.findOneAndUpdate(
+      { _id: id, userId: req.user._id },
       { productName, category, currentPrice },
       { new: true, runValidators: true }
     );
 
-    // 4. If product was not found in the database, return 404 (Not Found)
     if (!updatedProduct) {
       return res.status(404).json({
         success: false,
@@ -115,36 +103,33 @@ const updateProduct = async (req, res, next) => {
       });
     }
 
-    // 5. Return the updated product with HTTP status 200 (OK)
     res.status(200).json({
       success: true,
       message: 'Product updated successfully',
       data: updatedProduct,
     });
   } catch (error) {
-    // 6. Forward validation or database errors to centralized errorHandler
     next(error);
   }
 };
 
 /**
- * @desc    Delete a product from the database and cascade delete associated inventory
+ * @desc    Delete a user-owned product and cascade delete its inventory, competitors & history
  * @route   DELETE /api/products/:id
- * @access  Public
+ * @access  Private
  */
 const deleteProduct = async (req, res, next) => {
   let session = null;
   try {
-    // 1. Extract product ID from the URL path parameter
     const { id } = req.params;
+    const ownershipFilter = { _id: id, userId: req.user._id };
+    const relatedFilter = { productId: id, userId: req.user._id };
 
-    // 2. Attempt atomic deletion inside a MongoDB transaction
     try {
       session = await mongoose.startSession();
       session.startTransaction();
 
-      // Verify product exists before deleting
-      const product = await Product.findById(id).session(session);
+      const product = await Product.findOne(ownershipFilter).session(session);
       if (!product) {
         await session.abortTransaction();
         await session.endSession();
@@ -154,22 +139,21 @@ const deleteProduct = async (req, res, next) => {
         });
       }
 
-      // Cascade delete all inventory documents associated with this product
-      await Inventory.deleteMany({ productId: id }).session(session);
+      await Inventory.deleteMany(relatedFilter).session(session);
+      await CompetitorPrice.deleteMany(relatedFilter).session(session);
+      await PriceHistory.deleteMany(relatedFilter).session(session);
 
-      // Delete the product document from MongoDB
-      const deletedProduct = await Product.findByIdAndDelete(id).session(session);
+      const deletedProduct = await Product.findOneAndDelete(ownershipFilter).session(session);
 
       await session.commitTransaction();
       await session.endSession();
 
       return res.status(200).json({
         success: true,
-        message: 'Product and associated inventory deleted successfully',
+        message: 'Product and associated records deleted successfully',
         data: deletedProduct,
       });
     } catch (txError) {
-      // Abort session if started
       if (session) {
         try {
           await session.abortTransaction();
@@ -178,7 +162,7 @@ const deleteProduct = async (req, res, next) => {
       }
 
       // Fallback for environments that do not support transactions (e.g. standalone Mongo)
-      const product = await Product.findById(id);
+      const product = await Product.findOne(ownershipFilter);
       if (!product) {
         return res.status(404).json({
           success: false,
@@ -186,20 +170,19 @@ const deleteProduct = async (req, res, next) => {
         });
       }
 
-      // Cascade delete all inventory documents associated with this product
-      await Inventory.deleteMany({ productId: id });
+      await Inventory.deleteMany(relatedFilter);
+      await CompetitorPrice.deleteMany(relatedFilter);
+      await PriceHistory.deleteMany(relatedFilter);
 
-      // Delete the product document
-      const deletedProduct = await Product.findByIdAndDelete(id);
+      const deletedProduct = await Product.findOneAndDelete(ownershipFilter);
 
       return res.status(200).json({
         success: true,
-        message: 'Product and associated inventory deleted successfully',
+        message: 'Product and associated records deleted successfully',
         data: deletedProduct,
       });
     }
   } catch (error) {
-    // Forward errors to centralized errorHandler
     next(error);
   }
 };

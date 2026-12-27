@@ -14,6 +14,12 @@ const mongoose = require('mongoose');
  */
 const priceHistorySchema = new mongoose.Schema(
   {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: [true, 'Owner user ID is required'],
+      index: true,
+    },
     productId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Product', // Reference to the Product model
@@ -51,8 +57,9 @@ const priceHistorySchema = new mongoose.Schema(
   }
 );
 
-// Index on productId and createdAt for high-speed chronological history queries
+// Indexes for high-speed user-scoped and product-scoped chronological history queries
 priceHistorySchema.index({ productId: 1, createdAt: -1 });
+priceHistorySchema.index({ userId: 1, createdAt: -1 });
 
 const PriceHistory = mongoose.model('PriceHistory', priceHistorySchema);
 

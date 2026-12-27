@@ -10,6 +10,12 @@ const mongoose = require('mongoose');
  */
 const inventorySchema = new mongoose.Schema(
   {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: [true, 'Owner user ID is required'],
+      index: true,
+    },
     productId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Product', // Creates a relationship with the Product model
@@ -27,6 +33,9 @@ const inventorySchema = new mongoose.Schema(
     timestamps: true, // Automatically tracks createdAt and updatedAt dates
   }
 );
+
+// Compound index for fast user-scoped inventory listings
+inventorySchema.index({ userId: 1, updatedAt: -1 });
 
 const Inventory = mongoose.model('Inventory', inventorySchema);
 

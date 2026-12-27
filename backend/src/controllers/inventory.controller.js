@@ -3,11 +3,6 @@ const Product = require('../models/Product');
 
 /**
  * Helper function to determine stock status based on inventory thresholds.
- * - Low stock: <= 10 units (signals scarcity -> price may increase)
- * - High stock: >= 100 units (signals excess inventory -> price may decrease)
- * - Normal stock: between 11 and 99 units
- * @param {number} quantity - Available inventory count
- * @returns {string} - 'LOW_STOCK' | 'HIGH_STOCK' | 'NORMAL_STOCK'
  */
 const calculateStockStatus = (quantity) => {
   if (quantity <= 10) return 'LOW_STOCK';
@@ -16,17 +11,16 @@ const calculateStockStatus = (quantity) => {
 };
 
 /**
- * @desc    Add initial inventory for a product
+ * @desc    Add initial inventory for a product owned by the authenticated user
  * @route   POST /api/inventory
- * @access  Public (Admin)
+ * @access  Private
  */
 const addInventory = async (req, res, next) => {
   try {
-    // 1. Extract productId and availableQuantity from request body
     const { productId, availableQuantity } = req.body;
 
-    // 2. Validate that the referenced product actually exists in the Products collection
-    const product = await Product.findById(productId);
+    // Verify product exists AND belongs to the authenticated user
+    const product = await Product.findOne({ _id: productId, userId: req.user._id });
     if (!product) {
       return res.status(404).json({
         success: false,
@@ -34,25 +28,26 @@ const addInventory = async (req, res, next) => {
       });
     }
 
-    // 3. Check if an inventory record already exists for this product (1-to-1 relationship)
-    const existingInventory = await Inventory.findOne({ productId });
+    const existingInventory = await Inventory.findOne({
+      productId,
+      userId: req.user._id,
+    });
     if (existingInventory) {
       return res.status(400).json({
         success: false,
-        message: 'Inventory record already exists for this product. Use PUT /api/inventory/:id to update stock.',
+        message:
+          'Inventory record already exists for this product. Use PUT /api/inventory/:id to update stock.',
       });
     }
 
-    // 4. Create the new inventory record in MongoDB
     const inventory = await Inventory.create({
+      userId: req.user._id,
       productId,
       availableQuantity: availableQuantity !== undefined ? availableQuantity : 0,
     });
 
-    // 5. Populate product details (productName, category, currentPrice) to send a complete response
     await inventory.populate('productId', 'productName category currentPrice');
 
-    // 6. Return response with 201 Created and calculated stock status
     res.status(201).json({
       success: true,
       message: 'Inventory record created successfully',
@@ -62,33 +57,28 @@ const addInventory = async (req, res, next) => {
       },
     });
   } catch (error) {
-    // 7. Passes any database or validation errors to centralized errorHandler
     next(error);
   }
 };
 
 /**
- * @desc    Get all inventory records (optionally filter by ?status=low or ?status=high)
+ * @desc    Get all inventory records belonging to the authenticated user
  * @route   GET /api/inventory
- * @access  Public
+ * @access  Private
  */
 const getAllInventory = async (req, res, next) => {
   try {
-    // 1. Fetch all inventory records from MongoDB and populate product details
-    const inventoryList = await Inventory.find()
+    const inventoryList = await Inventory.find({ userId: req.user._id })
       .populate('productId', 'productName category currentPrice')
       .sort({ updatedAt: -1 });
 
-    // 2. Defensive filter: exclude any orphaned records whose referenced product no longer exists
     const validInventoryList = inventoryList.filter((item) => item.productId !== null);
 
-    // 3. Attach computed stockStatus ('LOW_STOCK', 'HIGH_STOCK', 'NORMAL_STOCK') to each item
     const formattedInventory = validInventoryList.map((item) => ({
       ...item.toObject(),
       stockStatus: calculateStockStatus(item.availableQuantity),
     }));
 
-    // 3. Check for optional query filter: ?status=low or ?status=high
     const { status } = req.query;
     let filteredList = formattedInventory;
 
@@ -101,32 +91,26 @@ const getAllInventory = async (req, res, next) => {
       }
     }
 
-    // 4. Send response with 200 OK
     res.status(200).json({
       success: true,
       count: filteredList.length,
       data: filteredList,
     });
   } catch (error) {
-    // 5. Forward errors to centralized errorHandler
     next(error);
   }
 };
 
 /**
- * @desc    Update stock quantity for a product
+ * @desc    Update stock quantity for a product owned by the authenticated user
  * @route   PUT /api/inventory/:id
- * @access  Public (Admin)
+ * @access  Private
  */
 const updateStock = async (req, res, next) => {
   try {
-    // 1. Extract identifier from URL path parameter (:id)
     const { id } = req.params;
-
-    // 2. Extract new availableQuantity from request body
     const { availableQuantity } = req.body;
 
-    // 3. Validate that quantity is provided and is a valid number
     if (availableQuantity === undefined || availableQuantity < 0) {
       return res.status(400).json({
         success: false,
@@ -134,14 +118,12 @@ const updateStock = async (req, res, next) => {
       });
     }
 
-    // 4. Find inventory record by either its own _id OR the referenced productId
-    // This allows clients to update stock using either the Inventory ID or the Product ID!
-    let inventory = await Inventory.findById(id);
+    // Both lookup paths MUST enforce userId ownership to prevent dual-ID IDOR attacks
+    let inventory = await Inventory.findOne({ _id: id, userId: req.user._id });
     if (!inventory) {
-      inventory = await Inventory.findOne({ productId: id });
+      inventory = await Inventory.findOne({ productId: id, userId: req.user._id });
     }
 
-    // 5. If no record is found with that ID, return 404 Not Found
     if (!inventory) {
       return res.status(404).json({
         success: false,
@@ -149,14 +131,11 @@ const updateStock = async (req, res, next) => {
       });
     }
 
-    // 6. Update the quantity and save the document
     inventory.availableQuantity = availableQuantity;
     await inventory.save();
 
-    // 7. Populate product details for the response
     await inventory.populate('productId', 'productName category currentPrice');
 
-    // 8. Return updated inventory with HTTP 200 OK
     res.status(200).json({
       success: true,
       message: 'Stock updated successfully',
@@ -166,7 +145,6 @@ const updateStock = async (req, res, next) => {
       },
     });
   } catch (error) {
-    // 9. Forward errors to centralized errorHandler
     next(error);
   }
 };
@@ -176,4 +154,3 @@ module.exports = {
   getAllInventory,
   updateStock,
 };
-

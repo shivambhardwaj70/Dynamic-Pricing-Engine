@@ -11,6 +11,12 @@ const mongoose = require('mongoose');
  */
 const productSchema = new mongoose.Schema(
   {
+    userId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: [true, 'Owner user ID is required'],
+      index: true,
+    },
     productName: {
       type: String,
       required: [true, 'Product name is required'],
@@ -31,6 +37,9 @@ const productSchema = new mongoose.Schema(
     timestamps: true, // Automatically creates and manages createdAt and updatedAt
   }
 );
+
+// Compound index for fast user-scoped catalog listings sorted newest first
+productSchema.index({ userId: 1, createdAt: -1 });
 
 const Product = mongoose.model('Product', productSchema);
 
