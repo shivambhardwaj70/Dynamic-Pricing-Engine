@@ -24,7 +24,7 @@ import {
 import BoltRoundedIcon from '@mui/icons-material/BoltRounded';
 import VisibilityRoundedIcon from '@mui/icons-material/VisibilityRounded';
 import VisibilityOffRoundedIcon from '@mui/icons-material/VisibilityOffRounded';
-import GoogleIcon from '@mui/icons-material/Google';
+import GoogleSignInButton from '../components/auth/GoogleSignInButton';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/common/ToastProvider';
 import { OLIVE_TOKENS } from '../theme/index';
@@ -32,7 +32,7 @@ import { OLIVE_TOKENS } from '../theme/index';
 export default function Login() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { login } = useAuth();
+  const { login, googleLogin } = useAuth();
   const toast = useToast();
 
   const from = location.state?.from?.pathname || '/';
@@ -67,8 +67,18 @@ export default function Login() {
     }
   };
 
-  const handleGooglePlaceholder = () => {
-    setError('Google Sign-In backend integration will be enabled in Phase 6.');
+  const handleGoogleCredential = async (credential) => {
+    setSubmitting(true);
+    setError('');
+    try {
+      await googleLogin(credential);
+      toast?.success?.('Signed in with Google!');
+      navigate(from, { replace: true });
+    } catch (err) {
+      setError(err.message || 'Google Sign-In failed. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -171,16 +181,11 @@ export default function Login() {
             OR
           </Divider>
 
-          <Button
-            fullWidth
-            variant="outlined"
-            color="primary"
-            startIcon={<GoogleIcon />}
-            onClick={handleGooglePlaceholder}
-            sx={{ py: 1.15 }}
-          >
-            Continue with Google
-          </Button>
+          <GoogleSignInButton
+            onCredential={handleGoogleCredential}
+            onError={setError}
+            disabled={submitting}
+          />
 
           <Typography variant="body2" sx={{ mt: 3, textAlign: 'center' }}>
             Don&apos;t have an account?{' '}

@@ -23,14 +23,14 @@ import {
 import BoltRoundedIcon from '@mui/icons-material/BoltRounded';
 import VisibilityRoundedIcon from '@mui/icons-material/VisibilityRounded';
 import VisibilityOffRoundedIcon from '@mui/icons-material/VisibilityOffRounded';
-import GoogleIcon from '@mui/icons-material/Google';
+import GoogleSignInButton from '../components/auth/GoogleSignInButton';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../components/common/ToastProvider';
 import { OLIVE_TOKENS } from '../theme/index';
 
 export default function Signup() {
   const navigate = useNavigate();
-  const { register } = useAuth();
+  const { register, googleLogin } = useAuth();
   const toast = useToast();
 
   const [form, setForm] = useState({
@@ -87,8 +87,18 @@ export default function Signup() {
     }
   };
 
-  const handleGooglePlaceholder = () => {
-    setError('Google Sign-In backend integration will be enabled in Phase 6.');
+  const handleGoogleCredential = async (credential) => {
+    setSubmitting(true);
+    setError('');
+    try {
+      await googleLogin(credential);
+      toast?.success?.('Signed in with Google!');
+      navigate('/', { replace: true });
+    } catch (err) {
+      setError(err.message || 'Google Sign-In failed. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -219,16 +229,11 @@ export default function Signup() {
             OR
           </Divider>
 
-          <Button
-            fullWidth
-            variant="outlined"
-            color="primary"
-            startIcon={<GoogleIcon />}
-            onClick={handleGooglePlaceholder}
-            sx={{ py: 1.15 }}
-          >
-            Continue with Google
-          </Button>
+          <GoogleSignInButton
+            onCredential={handleGoogleCredential}
+            onError={setError}
+            disabled={submitting}
+          />
 
           <Typography variant="body2" sx={{ mt: 3, textAlign: 'center' }}>
             Already have an account?{' '}

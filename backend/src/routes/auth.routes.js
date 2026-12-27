@@ -1,5 +1,12 @@
 const express = require('express');
-const { register, login, refresh, logout, getMe } = require('../controllers/auth.controller');
+const {
+  register,
+  login,
+  refresh,
+  logout,
+  getMe,
+  googleAuth,
+} = require('../controllers/auth.controller');
 const { protect } = require('../middleware/auth.middleware');
 
 // Isolated Express router for authentication routes mounted at /api/auth
@@ -10,6 +17,9 @@ router.post('/register', register);
 
 // POST /api/auth/login -> Verify credentials and issue HttpOnly JWT cookies
 router.post('/login', login);
+
+// POST /api/auth/google -> Verify Google ID token and issue HttpOnly JWT cookies
+router.post('/google', googleAuth);
 
 // POST /api/auth/refresh -> Rotate refresh token and issue a fresh access token
 router.post('/refresh', refresh);

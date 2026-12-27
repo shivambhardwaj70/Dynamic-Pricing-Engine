@@ -1,3 +1,4 @@
+const { OAuth2Client } = require('google-auth-library');
 const User = require('../models/User');
 const RefreshToken = require('../models/RefreshToken');
 const {
@@ -7,6 +8,8 @@ const {
   clearAuthCookies,
   issueSessionTokens,
 } = require('../utils/jwt');
+
+const googleOAuthClient = new OAuth2Client();
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -314,11 +317,116 @@ const getMe = (req, res) => {
   });
 };
 
+/**
+ * @desc    Authenticate user via Google OAuth 2.0 ID token
+ * @route   POST /api/auth/google
+ * @access  Public
+ */
+const googleAuth = async (req, res, next) => {
+  try {
+    const { credential } = req.body || {};
+
+    if (typeof credential !== 'string' || !credential.trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Google ID token (credential) is required',
+      });
+    }
+
+    const googleClientId = process.env.GOOGLE_CLIENT_ID;
+    if (!googleClientId) {
+      return res.status(503).json({
+        success: false,
+        message: 'Google Sign-In is not configured on this server (missing GOOGLE_CLIENT_ID)',
+      });
+    }
+
+    // 1. Verify the Google ID token cryptographically on the backend.
+    //    Never trust email, name, or googleId sent directly from the frontend!
+    let payload;
+    try {
+      const ticket = await googleOAuthClient.verifyIdToken({
+        idToken: credential.trim(),
+        audience: googleClientId,
+      });
+      payload = ticket.getPayload();
+    } catch {
+      return res.status(401).json({
+        success: false,
+        message: 'Invalid or expired Google authentication token',
+      });
+    }
+
+    const { sub: googleId, email, email_verified: emailVerified, name, picture } = payload || {};
+
+    // 2. Ensure Google verified the user's email address
+    if (!googleId || !email || emailVerified !== true) {
+      return res.status(401).json({
+        success: false,
+        message: 'Google account email must be verified to sign in',
+      });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+
+    // 3. Look up by stable Google subject ID first (never solely by email)
+    let user = await User.findOne({ googleId });
+    let isNewUser = false;
+
+    if (user) {
+      // Keep profile avatar fresh if Google updated it
+      if (picture && user.avatar !== picture) {
+        user.avatar = picture;
+        await user.save();
+      }
+    } else {
+      // 4. Safe account-linking check: if a local email/password account already
+      //    uses this email, do NOT auto-link automatically without explicit user consent.
+      const existingEmailUser = await User.findOne({ email: normalizedEmail });
+      if (existingEmailUser) {
+        return res.status(409).json({
+          success: false,
+          message:
+            'An account with this email already exists using email and password. Please sign in with your password instead.',
+        });
+      }
+
+      // 5. Create a brand-new Google-authenticated user in MongoDB
+      user = await User.create({
+        name: (name && name.trim()) || normalizedEmail.split('@')[0],
+        email: normalizedEmail,
+        authProvider: 'google',
+        googleId,
+        emailVerified: true,
+        avatar: picture || '',
+        role: 'user',
+      });
+      isNewUser = true;
+    }
+
+    // 6. Establish the EXACT SAME HttpOnly JWT cookie session used by local login
+    await issueSessionTokens(res, user);
+
+    return res.status(isNewUser ? 201 : 200).json({
+      success: true,
+      message: isNewUser
+        ? 'Account created with Google successfully'
+        : 'Signed in with Google successfully',
+      data: {
+        user: formatUserResponse(user),
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
 module.exports = {
   register,
   login,
   refresh,
   logout,
   getMe,
+  googleAuth,
   formatUserResponse,
 };
