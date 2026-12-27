@@ -1,5 +1,6 @@
 const express = require('express');
-const { register, login, refresh, logout } = require('../controllers/auth.controller');
+const { register, login, refresh, logout, getMe } = require('../controllers/auth.controller');
+const { protect } = require('../middleware/auth.middleware');
 
 // Isolated Express router for authentication routes mounted at /api/auth
 const router = express.Router();
@@ -15,5 +16,8 @@ router.post('/refresh', refresh);
 
 // POST /api/auth/logout -> Revoke refresh token in DB and clear auth cookies
 router.post('/logout', logout);
+
+// GET /api/auth/me -> Return the currently authenticated user (protected)
+router.get('/me', protect, getMe);
 
 module.exports = router;

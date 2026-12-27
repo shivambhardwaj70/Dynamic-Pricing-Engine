@@ -7,8 +7,13 @@ const {
   deleteProduct,
 } = require('../controllers/product.controller');
 
+const { protect } = require('../middleware/auth.middleware');
+
 // Create an isolated Express router instance for /api/products
 const router = express.Router();
+
+// All product endpoints require an authenticated session
+router.use(protect);
 
 // Routes for the root path: /api/products
 router.route('/')

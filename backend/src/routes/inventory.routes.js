@@ -5,8 +5,13 @@ const {
   updateStock,
 } = require('../controllers/inventory.controller');
 
+const { protect } = require('../middleware/auth.middleware');
+
 // Create isolated Express router instance for /api/inventory
 const router = express.Router();
+
+// All inventory endpoints require an authenticated session
+router.use(protect);
 
 // Routes for root path: /api/inventory
 router.route('/')

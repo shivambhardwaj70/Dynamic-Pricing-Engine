@@ -300,10 +300,25 @@ const logout = async (req, res, next) => {
   }
 };
 
+/**
+ * @desc    Get the currently authenticated user's profile
+ * @route   GET /api/auth/me
+ * @access  Private (requires valid accessToken HttpOnly cookie)
+ */
+const getMe = (req, res) => {
+  return res.status(200).json({
+    success: true,
+    data: {
+      user: formatUserResponse(req.user),
+    },
+  });
+};
+
 module.exports = {
   register,
   login,
   refresh,
   logout,
+  getMe,
   formatUserResponse,
 };

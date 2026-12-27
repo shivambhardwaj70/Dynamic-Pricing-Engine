@@ -6,8 +6,13 @@ const {
   compareProductPrices,
 } = require('../controllers/competitor.controller');
 
+const { protect } = require('../middleware/auth.middleware');
+
 // Create isolated Express router instance for /api/competitor-prices
 const router = express.Router();
+
+// All competitor price endpoints require an authenticated session
+router.use(protect);
 
 // Routes for root path: /api/competitor-prices
 router.route('/')
